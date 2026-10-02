@@ -1,0 +1,44 @@
+flowchart TB
+    U["Internet Users"]
+
+    subgraph AWS["AWS Region"]
+      direction TB
+
+      EDGE["DNS / TLS / Edge Services"]
+
+      subgraph VPC["AtlasDesk VPC"]
+        direction TB
+
+        subgraph PUB["Public / Edge Layer"]
+          ALB["Application Load Balancer"]
+        end
+
+        subgraph APP["Private Application Layer"]
+          direction LR
+          A1["AtlasDesk App A\nAvailability Zone A"]
+          A2["AtlasDesk App B\nAvailability Zone B"]
+        end
+
+        subgraph DATA["Private Data Layer"]
+          DB["Private PostgreSQL Database"]
+        end
+      end
+
+      SEC["Identity / Logging / Monitoring / Secrets / Encryption"]
+    end
+
+    U -->|"HTTPS 443"| EDGE
+    EDGE --> ALB
+    ALB -->|"Approved application traffic"| A1
+    ALB -->|"Approved application traffic"| A2
+    A1 -->|"PostgreSQL 5432"| DB
+    A2 -->|"PostgreSQL 5432"| DB
+
+    SEC -.-> ALB
+    SEC -.-> A1
+    SEC -.-> A2
+    SEC -.-> DB
+
+    U -. "DENY direct access" .-> A1
+    U -. "DENY direct access" .-> A2
+    U -. "DENY direct DB access" .-> DB
