@@ -16,58 +16,18 @@ The design also identifies trust boundaries and the intended successful traffic 
 
 ---
 
-## 2. Architecture Diagram v1
+## 2. Architecture Diagram v2
 
-```mermaid
-flowchart TB
-    U["Internet Users"]
+![AtlasDesk AWS Target Architecture](../diagrams/architecture-v2.svg)
 
-    subgraph AWS["AWS Region"]
-      direction TB
+The primary project diagram is the enterprise-style SVG:
 
-      EDGE["DNS / TLS / Edge Services"]
+`diagrams/architecture-v2.svg`
 
-      subgraph VPC["AtlasDesk VPC"]
-        direction TB
-
-        subgraph PUB["Public / Edge Layer"]
-          ALB["Application Load Balancer"]
-        end
-
-        subgraph APP["Private Application Layer"]
-          direction LR
-          A1["AtlasDesk App A\nAvailability Zone A"]
-          A2["AtlasDesk App B\nAvailability Zone B"]
-        end
-
-        subgraph DATA["Private Data Layer"]
-          DB["Private PostgreSQL Database"]
-        end
-      end
-
-      SEC["Identity / Logging / Monitoring / Secrets / Encryption"]
-    end
-
-    U -->|"HTTPS 443"| EDGE
-    EDGE --> ALB
-    ALB -->|"Approved application traffic"| A1
-    ALB -->|"Approved application traffic"| A2
-    A1 -->|"PostgreSQL 5432"| DB
-    A2 -->|"PostgreSQL 5432"| DB
-
-    SEC -.-> ALB
-    SEC -.-> A1
-    SEC -.-> A2
-    SEC -.-> DB
-
-    U -. "DENY direct access" .-> A1
-    U -. "DENY direct access" .-> A2
-    U -. "DENY direct DB access" .-> DB
-```
-
-The Mermaid source is also stored separately at:
+The original Mermaid diagram is retained as a lightweight logical source at:
 
 `diagrams/architecture-v1.mmd`
+
 
 ---
 
@@ -225,6 +185,6 @@ The student lab may deploy fewer resources temporarily to control cost while ret
 
 ## 9. Day 2 Evidence Status
 
-This document and `diagrams/architecture-v1.mmd` form the Day 2 architecture evidence.
+This document and `diagrams/architecture-v2.svg` form the primary Day 2 architecture evidence. The Mermaid v1 source is retained as a lightweight logical reference.
 
 Day 2 should only be marked complete after the architecture has been reviewed against the business requirements and the repository changes have been verified.
