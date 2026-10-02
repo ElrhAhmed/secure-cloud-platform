@@ -16,17 +16,138 @@ The design also identifies trust boundaries and the intended successful traffic 
 
 ---
 
-## 2. Architecture Diagram v2
+## 2. Architecture Diagram
 
-![AtlasDesk AWS Target Architecture](../diagrams/architecture-v2.svg)
+```mermaid
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+    "fontSize": "15px",
+    "primaryTextColor": "#0F172A",
+    "lineColor": "#475569",
+    "clusterBkg": "#FFFFFF",
+    "clusterBorder": "#CBD5E1"
+  },
+  "flowchart": {
+    "curve": "basis",
+    "htmlLabels": true,
+    "nodeSpacing": 42,
+    "rankSpacing": 58,
+    "padding": 18
+  }
+}}%%
 
-The primary project diagram is the enterprise-style SVG:
+flowchart TB
 
-`diagrams/architecture-v2.svg`
+    %% ---------- External ----------
+    U["👥  Internet Users<br/><span style='font-size:12px'>Customer browsers • Untrusted</span>"]
 
-The original Mermaid diagram is retained as a lightweight logical source at:
+    %% ---------- AWS ----------
+    subgraph AWS["☁️  AWS Region — Production Target"]
+      direction TB
+
+      EDGE["🌐  DNS / TLS / Edge<br/><span style='font-size:12px'>Secure service discovery + HTTPS entry</span>"]
+
+      subgraph VPC["🔷  AtlasDesk VPC"]
+        direction TB
+
+        subgraph PUB["PUBLIC / EDGE TIER"]
+          ALB["⚖️  Application Load Balancer<br/><span style='font-size:12px'>Internet-facing • health-aware routing</span>"]
+        end
+
+        subgraph APPLAYER["PRIVATE APPLICATION TIER"]
+          direction LR
+
+          subgraph AZA["Availability Zone A"]
+            A1["🖥️  AtlasDesk App A<br/><span style='font-size:12px'>Private workload</span>"]
+          end
+
+          subgraph AZB["Availability Zone B"]
+            A2["🖥️  AtlasDesk App B<br/><span style='font-size:12px'>Private workload</span>"]
+          end
+        end
+
+        subgraph DATA["PRIVATE DATA TIER"]
+          DB[("🗄️  PostgreSQL Database<br/><span style='font-size:12px'>Private • customer + ticket data</span>")]
+        end
+      end
+
+      subgraph SECOPS["SECURITY & OPERATIONS"]
+        direction LR
+        IAM["🔐 IAM<br/><span style='font-size:11px'>Identity</span>"]
+        AUDIT["📜 Audit<br/><span style='font-size:11px'>Logging</span>"]
+        MON["📈 Monitoring<br/><span style='font-size:11px'>Visibility</span>"]
+        SECRETS["🔑 Secrets<br/><span style='font-size:11px'>Credentials</span>"]
+        ENC["🛡️ Encryption<br/><span style='font-size:11px'>Data protection</span>"]
+        IAC["🧱 Terraform<br/><span style='font-size:11px'>Reproducibility</span>"]
+      end
+    end
+
+    %% ---------- Allowed traffic ----------
+    U -->|"① HTTPS / 443"| EDGE
+    EDGE -->|"② HTTPS"| ALB
+    ALB -->|"③ Approved app traffic"| A1
+    ALB -->|"③ Approved app traffic"| A2
+    A1 -->|"④ PostgreSQL / 5432"| DB
+    A2 -->|"④ PostgreSQL / 5432"| DB
+
+    %% ---------- Explicit denied paths ----------
+    U -. "✕ no direct app access" .-> A1
+    U -. "✕ no direct app access" .-> A2
+    U -. "✕ no direct DB access" .-> DB
+
+    %% ---------- Cross-cutting controls ----------
+    IAM -.-> ALB
+    IAM -.-> A1
+    IAM -.-> A2
+    AUDIT -.-> ALB
+    AUDIT -.-> A1
+    AUDIT -.-> DB
+    MON -.-> ALB
+    MON -.-> A1
+    MON -.-> A2
+    SECRETS -.-> A1
+    SECRETS -.-> A2
+    ENC -.-> DB
+    IAC -.-> VPC
+
+    %% ---------- Classes ----------
+    classDef external fill:#0F172A,stroke:#0F172A,color:#FFFFFF,stroke-width:2px;
+    classDef edge fill:#FFF7ED,stroke:#F97316,color:#7C2D12,stroke-width:2px;
+    classDef public fill:#F3E8FF,stroke:#8B5CF6,color:#4C1D95,stroke-width:2px;
+    classDef app fill:#FFF7D6,stroke:#F59E0B,color:#78350F,stroke-width:2px;
+    classDef data fill:#EEF2FF,stroke:#4F46E5,color:#1E1B4B,stroke-width:2px;
+    classDef sec fill:#ECFEFF,stroke:#0891B2,color:#164E63,stroke-width:1.5px;
+
+    class U external;
+    class EDGE edge;
+    class ALB public;
+    class A1,A2 app;
+    class DB data;
+    class IAM,AUDIT,MON,SECRETS,ENC,IAC sec;
+
+    %% ---------- Subgraph styling ----------
+    style AWS fill:#FAFAFA,stroke:#F59E0B,stroke-width:3px,color:#9A3412
+    style VPC fill:#F8FBFF,stroke:#2563EB,stroke-width:3px,color:#1E3A8A
+    style PUB fill:#F0FDF4,stroke:#10B981,stroke-width:2px,color:#047857
+    style APPLAYER fill:#EFF6FF,stroke:#3B82F6,stroke-width:2px,color:#1D4ED8
+    style DATA fill:#FDF4FF,stroke:#C026D3,stroke-width:2px,color:#A21CAF
+    style AZA fill:#FFFFFF,stroke:#94A3B8,stroke-width:1.5px,color:#475569
+    style AZB fill:#FFFFFF,stroke:#94A3B8,stroke-width:1.5px,color:#475569
+    style SECOPS fill:#F8FAFC,stroke:#64748B,stroke-width:2px,color:#334155
+
+    %% ---------- Link styling ----------
+    linkStyle 0,1,2,3,4,5 stroke:#2563EB,stroke-width:3px,color:#1D4ED8
+    linkStyle 6,7,8 stroke:#DC2626,stroke-width:2px,color:#B91C1C,stroke-dasharray:7 5
+
+```
+
+The primary architecture diagram is maintained as Mermaid source at:
 
 `diagrams/architecture-v1.mmd`
+
+This keeps the diagram version-controlled, editable, reviewable, and portable inside GitHub without relying on a separate binary design artifact.
 
 
 ---
@@ -185,6 +306,6 @@ The student lab may deploy fewer resources temporarily to control cost while ret
 
 ## 9. Day 2 Evidence Status
 
-This document and `diagrams/architecture-v2.svg` form the primary Day 2 architecture evidence. The Mermaid v1 source is retained as a lightweight logical reference.
+This document and `diagrams/architecture-v1.mmd` form the primary Day 2 architecture evidence.
 
 Day 2 should only be marked complete after the architecture has been reviewed against the business requirements and the repository changes have been verified.
