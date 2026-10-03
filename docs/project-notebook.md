@@ -104,6 +104,47 @@ Least privilege is not only about denying access. It is about matching permissio
 
 # Networking
 
+## Resource names vs tags
+
+**Resource name:**  
+A human-readable identifier that helps engineers recognize a resource, for example `dev-vpc` or `prod-app-server`.
+
+**Tag:**  
+Structured metadata attached to a resource as key/value pairs, for example `Environment=dev`, `Project=secure-cloud-platform`, or `ManagedBy=terraform`.
+
+**Key difference:**  
+A resource name is mainly for people. Tags are structured metadata that can be used by cloud tooling and operational processes for filtering, cost allocation, automation, governance, ownership, and cleanup.
+
+**Important caution:**  
+Tags are not automatically more trustworthy than names. Both names and tags can be configured incorrectly. For example:
+
+```text
+Name = dev-vpc
+Environment = prod
+```
+
+This is not a valid source-of-truth relationship; it is a configuration inconsistency that should be detected and corrected.
+
+**Architecture example:**  
+For the DEV VPC, a consistent naming/tagging model could be:
+
+```text
+Name        = dev-vpc
+Project     = secure-cloud-platform
+Environment = dev
+Owner       = platform-team
+ManagedBy   = manual
+Purpose     = dev-network
+```
+
+Later, when Terraform manages the resource, `ManagedBy` can change to `terraform`.
+
+**Why it matters:**  
+Tags let teams answer operational questions such as: Which environment is this in? Who owns it? Which project pays for it? Can it be safely deleted? Was it created manually or by IaC?
+
+**Interview takeaway:**  
+Names improve readability; tags provide structured metadata that supports operations, FinOps, governance, automation, and cleanup. Do not treat tags as inherently correct—consistency must be enforced.
+
 > Concepts will be added as we progress through VPC, subnets, routing, Security Groups, NACLs, load balancing, and private application/data layers.
 
 ---
