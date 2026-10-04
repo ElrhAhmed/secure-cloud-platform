@@ -2,6 +2,8 @@
 
 ## 1. Purpose
 
+
+
 This document defines the Day 3 governance model for AtlasDesk.
 
 It establishes:
