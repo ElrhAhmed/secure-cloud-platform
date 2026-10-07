@@ -308,6 +308,52 @@ A gateway connects routing domains. In AWS, the Internet Gateway is attached to 
 
 ---
 
+## Interview question — Why must a NAT Gateway be placed in a public subnet?
+
+**Question:**  
+Why is an AWS NAT Gateway normally deployed in a public subnet instead of a private subnet?
+
+**Answer:**  
+Because the NAT Gateway needs a route to an **Internet Gateway** so it can forward outbound Internet-bound traffic on behalf of workloads in private subnets. A public subnet has a route such as `0.0.0.0/0 -> Internet Gateway`, which gives the NAT Gateway a path to the Internet.
+
+The private workload itself does not route directly to the Internet Gateway. Instead, its private route table points Internet-bound traffic to the NAT Gateway:
+
+```text
+Private app subnet
+0.0.0.0/0 -> NAT Gateway
+
+Public subnet containing NAT Gateway
+0.0.0.0/0 -> Internet Gateway
+```
+
+The full path is:
+
+```text
+Private workload
+      |
+      | outbound Internet traffic
+      v
+NAT Gateway
+(public subnet)
+      |
+      v
+Internet Gateway
+      |
+      v
+Internet
+```
+
+**Why this preserves a private workload model:**  
+The private instance can initiate outbound IPv4 connections, but arbitrary Internet clients do not get a direct route through the NAT Gateway to initiate new connections to that private instance.
+
+**Important correction:**  
+The NAT Gateway is not placed in a public subnet primarily because of compromise containment. Its placement is a **routing requirement**: it needs Internet Gateway reachability to perform Internet egress for private workloads.
+
+**Interview takeaway:**  
+A private subnet routes Internet-bound traffic to a NAT Gateway; the NAT Gateway sits in a public subnet because it needs its own route to the Internet Gateway. The NAT provides outbound Internet access without giving the private workload a direct Internet route.
+
+---
+
 > Concepts will be added as we progress through VPC, subnets, routing, Security Groups, NACLs, load balancing, and private application/data layers.
 
 ---
