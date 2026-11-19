@@ -117,6 +117,7 @@
 - NAT Gateway will not be left running unnecessarily; deployment is deferred until required for a focused validation.
 - Production-style architecture is documented while expensive services are deployed only temporarily where practical.
 - AWS-native telemetry will be learned before any optional SIEM/Wazuh integration.
+- AI support is conversational tutoring/review only; no autonomous AI-agent deployment or agent-security labs in project scope. Learner owns changes, evidence, and verification.
 
 ## Skills Practiced
 
