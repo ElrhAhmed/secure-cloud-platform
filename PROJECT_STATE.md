@@ -110,7 +110,8 @@
 ## Important Decisions
 
 - AWS remains the primary deep implementation.
-- Terraform begins after the manual learning phase (Day 16).
+- Accelerated CDC adopted on 2026-11-19: use minimal console labs for familiarity, then build the real architecture with Terraform.
+- Terraform now begins on Day 12 instead of Day 16.
 - Public/private subnet behavior is defined by routing, not resource names.
 - Security Groups are the primary workload-level network control; NACLs provide subnet-level stateless filtering.
 - NAT Gateway will not be left running unnecessarily; deployment is deferred until required for a focused validation.
@@ -146,14 +147,14 @@
 | VPC/subnets | Completed | Day 7 verified |
 | Routing/Internet edge | In progress | Configuration done; workload test pending |
 | Security Groups/access matrix | Not started | Day 9 |
-| Compute workload | Not started | Day 10 |
-| Data layer | Not started | Day 11 |
-| Storage/encryption | Not started | Day 12 |
-| IAM implementation | Not started | Day 13 |
-| Secrets/workload identity | Not started | Day 14 |
-| Load balancing/scaling test | Not started | Day 15 |
-| Terraform | Not started | Begins Day 16 |
-| Guardrails/IaC security | Not started | Begins Day 21 |
+| Compute workload | Not started | Combined with Security Groups on accelerated Day 9 |
+| Data layer | Not started | Accelerated Day 10 |
+| Storage/encryption | Not started | Accelerated Day 10 |
+| IAM implementation | Not started | Accelerated Day 11 |
+| Secrets/workload identity | Not started | Accelerated Day 11 |
+| Load balancing/scaling test | Deferred | Build/validate later through Terraform if useful and cost-justified |
+| Terraform | Not started | Begins accelerated Day 12 |
+| Guardrails/IaC security | Not started | Begins accelerated Day 17 |
 | Logging/monitoring | Not started | Later AWS phase |
 | Cloud SOC | Not started | Dedicated detection/response phase later |
 | Recovery | Not started | Later phase |
@@ -183,6 +184,7 @@ Cost notes:
 - `docs/day-06-account-security-cost-controls.md`
 - `docs/day-07-vpc-cidr-design.md`
 - `docs/project-notebook.md`
+- `CDC.md` — accelerated authoritative execution roadmap
 
 ## Current Git Branch
 
@@ -209,15 +211,16 @@ Finish Day 8:
 5. Remove temporary SSH access.
 6. Terminate the test EC2 instance and verify cleanup.
 7. Document Day 8.
-8. Begin Day 9 — Security Groups and network access.
+8. Begin accelerated Day 9 — Security Groups + one compute workload.
+9. Then complete accelerated Days 10–11 (data/storage and IAM/secrets) before Terraform starts on Day 12.
 
 ## Progress Summary
 
-- **CDC position:** Day 8 / 45
+- **CDC position:** Day 8 of accelerated roadmap
 - **Fully verified days:** Days 1–7
 - **Current day:** Day 8 in progress
 - **Current pillar:** BUILD
-- **Terraform:** starts Day 16
+- **Terraform:** starts accelerated Day 12
 - **Cloud SOC:** later DETECT & RESPOND phase; not started yet
 
 ## Restart Rule
@@ -225,7 +228,7 @@ Finish Day 8:
 At the beginning of a new session:
 
 1. Read this file.
-2. Read the CDC.
+2. Read `CDC.md` (accelerated authoritative execution roadmap).
 3. Confirm whether any temporary/billable AWS resources are still active.
 4. Resume from the first unchecked item under **In Progress**.
 5. Never mark a task completed without implementation and verification evidence.
