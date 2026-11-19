@@ -53,6 +53,36 @@ A manual lab is complete when the learner can explain:
 - major security risk;
 - cost/cleanup implications.
 
+## 2A. AI-assisted learning and engineering policy
+
+**AI in this project means conversational assistance (for example, ChatGPT), not autonomous agents controlling AWS.** AI-agent deployment, agent frameworks, agent identities, and agent-specific security labs are **not required deliverables**.
+
+**Human ownership:** The learner defines the business/security requirements, predicts outcomes, makes architecture and cost decisions, understands the code, reviews each Terraform plan, explicitly executes changes, validates the outcome, investigates evidence, and approves remediation. ChatGPT acts as a technical tutor, reviewer, hypothesis generator, and documentation aid; it does not replace independent engineering judgment.
+
+For meaningful labs, follow this loop:
+
+1. Explain the requirement, architecture location, and expected security behavior.
+2. Learner proposes a design or predicts routing/IAM/Terraform results **before** consulting an AI-generated solution when practical.
+3. Use ChatGPT for focused teaching, progressive hints, code review, and alternative approaches.
+4. Learner implements the smallest test, inspects outputs, and independently verifies success/failure.
+5. Record sanitized evidence, security/cost review, teardown, and a short mastery check.
+
+**Guardrails for AI assistance:**
+- Never paste credentials, secrets, raw Terraform state, or unnecessary sensitive cloud logs into chat.
+- Treat AI-suggested Terraform, IAM, commands, detections, and incident conclusions as **unverified until tested**.
+- Do not blindly apply plans or copy large blocks without explaining their purpose and dependencies.
+- Do not claim completion because ChatGPT generated code, a checklist, or an incident narrative.
+- Use AI to accelerate learning and review, not to outsource architectural responsibility.
+
+**Phase-specific applications:**
+- **Console labs (Days 8–11):** predict traffic/permissions and use ChatGPT to challenge explanations.
+- **Terraform (Days 12–16):** use ChatGPT for small examples, review, troubleshooting; learner owns plan/apply and tests.
+- **Security (Days 17–20):** use ChatGPT to help interpret scan findings; verify with tooling and behavior.
+- **Cloud SOC (Days 21–26):** use ChatGPT for investigation hypotheses or report editing; conclusions must cite actual telemetry.
+- **Recovery (Days 27–30):** ChatGPT can review recovery procedure; learner performs and verifies the drill.
+
+This policy clarifies how the existing CDC is taught; it **does not change the current day numbering, milestone requirements, or scope of hands-on Cloud SOC exercises**.
+
 ## 3. What does not change
 
 The accelerated roadmap does **not** remove these outcomes:
