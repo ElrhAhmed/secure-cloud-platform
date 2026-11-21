@@ -8,11 +8,11 @@
 - **Project:** Enterprise Secure Cloud Platform + Cloud SOC
 - **Pillar:** BUILD
 - **Week:** 2
-- **Day:** 8
-- **Architecture location:** AWS → DEV VPC → Routing / Internet edge
-- **Current task:** Validate public-subnet Internet routing with a temporary EC2 workload
-- **Status:** Day 8 in progress — routing configuration implemented; connectivity proof and cleanup still pending
-- **Last updated:** 2026-11-19
+- **Day:** 9
+- **Architecture location:** AWS → DEV VPC → workload Security Groups / compute
+- **Current task:** Day 9 — focused Security Group and one compute workload lab
+- **Status:** Day 8 complete based on observed HTTPS test and learner-confirmed routing/cleanup; Day 9 not yet implemented
+- **Last updated:** 2026-11-21
 
 ## Completed
 
@@ -68,44 +68,42 @@
   - CIDR, subnet, AZ, public/private, routing, gateway, SG/NACL, and stateful/stateless concepts reviewed.
   - Evidence: `docs/day-07-vpc-cidr-design.md`.
 
+### Day 8 — Routing and Internet access (completed 2026-11-21)
+
+- [x] Public route table and Internet Gateway routing configured.
+- [x] Browser EC2 Instance Connect session established for temporary test EC2.
+- [x] External HTTPS test returned `HTTP/2 200`.
+- [x] Linux routing output captured; default gateway `10.10.1.1`.
+- [x] Public/private route-table assignments confirmed by learner.
+- [x] Temporary SSH access and EC2 cleanup confirmed by learner (no independent AWS API verification).
+- [x] Day 8 documentation committed: `docs/day-08-routing-internet-access.md`.
+
 ## In Progress
 
-### Day 8 — Routing and Internet access
+### Day 9 — Security Groups + one compute workload
 
-- [x] Internet Gateway created and attached to the DEV VPC.
-- [x] Public route table created.
-- [x] Public route added: `0.0.0.0/0 → Internet Gateway`.
-- [x] `dev-public-a` and `dev-public-b` associated with the public route table.
-- [x] App/data subnets verified to remain without a direct Internet Gateway route.
-- [x] NAT Gateway purpose, placement, outbound-only role, and cost implications studied.
-- [x] Decision: defer NAT Gateway deployment until a specific test requires it.
-- [x] Temporary EC2 routing-test instance launched in `dev-public-a` with public IPv4.
-- [ ] Complete EC2 Instance Connect access using the regional managed prefix list.
-- [ ] Run outbound Internet test (for example `curl -I https://aws.amazon.com`).
-- [ ] Capture sanitized routing evidence.
-- [ ] Remove temporary SSH rule.
-- [ ] Terminate the temporary EC2 instance and verify cleanup.
-- [ ] Create Day 8 documentation and commit evidence.
+- [ ] Derive focused SG rules from access requirements.
+- [ ] Launch/reuse one small workload only after a cost check.
+- [ ] Test an allowed and a denied/restricted flow.
+- [ ] Compare Security Groups with NACLs.
+- [ ] Capture evidence and clean up temporary compute.
 
 ## Blockers
 
-- No architecture blocker.
-- Current technical issue: browser-based EC2 Instance Connect required correcting the SSH source from the user's IP to the regional EC2 Instance Connect managed prefix list.
+- No known architecture blocker. Day 8 EC2 Instance Connect issue resolved in observed browser-terminal session.
 
 ## Latest Validation
 
-- DEV VPC routing separation is implemented:
-  - Public subnets use `10.10.0.0/16 → local` plus `0.0.0.0/0 → IGW`.
-  - Private app/data subnets retain local-only VPC routing and no direct IGW route.
-- Day 8 is **not complete** until workload-based Internet connectivity is proven and the temporary resource is cleaned up.
+- **2026-11-21, Day 8:** Temporary public EC2 responded to `curl -I --connect-timeout 10 https://aws.amazon.com` with `HTTP/2 200`.
+- `ip route` showed Linux default gateway `10.10.1.1` via `ens5`, source `10.10.1.251`.
+- EC2 screenshot showed Running and 3/3 checks passed; browser EC2 Instance Connect shell was used.
+- Learner confirmed public subnet IGW route, public subnet associations and private local-only routing. Not independently rechecked through AWS API.
+- Learner confirmed temporary SSH rule removed and temporary EC2/EBS/Elastic IP cleanup checked. Not independently verified via AWS API.
 
 ## Latest Evidence
 
-- Account/IAM baseline screenshots reviewed.
-- AWS Budget configuration screenshot reviewed.
-- VPC resource map with six subnets across `eu-west-3a` and `eu-west-3b` reviewed.
-- Route-table / Internet-Gateway configuration reviewed during Day 8.
-- Temporary EC2 routing-test instance observed in Running state with public IPv4.
+- `docs/day-08-routing-internet-access.md` (user-supplied terminal results, screenshot observations, and explicit user-confirmed checks).
+- Previous Day 1–7 documentation remains.
 
 ## Important Decisions
 
@@ -146,8 +144,8 @@
 | IAM design | Completed baseline | Implementation occurs later |
 | Account security/cost controls | Completed | Day 6 verified |
 | VPC/subnets | Completed | Day 7 verified |
-| Routing/Internet edge | In progress | Configuration done; workload test pending |
-| Security Groups/access matrix | Not started | Day 9 |
+| Routing/Internet edge | Completed (learner-confirmed) | HTTP 200 observed, route assignments and cleanup reported |
+| Security Groups/access matrix | In progress | Day 9 next lab |
 | Compute workload | Not started | Combined with Security Groups on accelerated Day 9 |
 | Data layer | Not started | Accelerated Day 10 |
 | Storage/encryption | Not started | Accelerated Day 10 |
@@ -163,17 +161,12 @@
 
 ## Active AWS Resources / Cost Notes
 
-Known active project resources:
-- DEV VPC and six subnets.
-- Internet Gateway.
-- Public route table.
-- Temporary EC2 routing-test instance.
+Retained according to the project record: DEV VPC, six subnets, Internet Gateway and route tables.
 
-Cost notes:
-- No NAT Gateway deployed.
-- No ALB or RDS deployed.
-- The temporary EC2 instance and its public IPv4 must be terminated after Day 8 evidence is captured.
-- Project budget monitoring is configured.
+- Temporary Day 8 EC2 reported terminated by learner on 2026-11-21.
+- Temporary SSH rule reported removed; residual EBS and Elastic IP resources checked by learner.
+- **No independent live AWS inventory or billing verification was performed.** Check resource and cost dashboards again before Day 9 launch.
+- No NAT Gateway, ALB or RDS recorded as deployed.
 
 ## Current Evidence / Documentation
 
@@ -184,6 +177,7 @@ Cost notes:
 - `docs/threat-model.md`
 - `docs/day-06-account-security-cost-controls.md`
 - `docs/day-07-vpc-cidr-design.md`
+- `docs/day-08-routing-internet-access.md`
 - `docs/project-notebook.md`
 - `CDC.md` — accelerated authoritative execution roadmap
 
@@ -203,26 +197,15 @@ None yet. Cloud SOC incident exercises occur later in the CDC.
 
 ## Next Step
 
-Finish Day 8:
-
-1. Save the EC2 Instance Connect managed-prefix-list SSH rule.
-2. Connect to the temporary routing-test instance.
-3. Prove outbound Internet connectivity.
-4. Capture sanitized evidence.
-5. Remove temporary SSH access.
-6. Terminate the test EC2 instance and verify cleanup.
-7. Document Day 8.
-8. Begin accelerated Day 9 — Security Groups + one compute workload.
-9. Then complete accelerated Days 10–11 (data/storage and IAM/secrets) before Terraform starts on Day 12.
+Begin accelerated Day 9: derive a focused Security Group policy from a workload traffic requirement, predict allowed/denied behavior, carry out a minimal compute test if costs permit, capture evidence, and tear down temporary compute.
 
 ## Progress Summary
 
-- **CDC position:** Day 8 of accelerated roadmap
-- **Fully verified days:** Days 1–7
-- **Current day:** Day 8 in progress
+- **CDC position:** Accelerated Day 9 (not yet complete)
+- **Fully completed days:** Days 1–8; Day 8 based on observed connectivity and learner-confirmed routing/cleanup.
 - **Current pillar:** BUILD
-- **Terraform:** starts accelerated Day 12
-- **Cloud SOC:** later DETECT & RESPOND phase; not started yet
+- **Terraform:** accelerated Day 12
+- **Cloud SOC:** later phase
 
 ## Recent Learning Review — Terraform Preview (Conceptual Only)
 
