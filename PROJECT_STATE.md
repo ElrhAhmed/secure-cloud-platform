@@ -224,6 +224,19 @@ Finish Day 8:
 - **Terraform:** starts accelerated Day 12
 - **Cloud SOC:** later DETECT & RESPOND phase; not started yet
 
+## Recent Learning Review — Terraform Preview (Conceptual Only)
+
+- **Status:** Learning discussion only; no Terraform configuration deployed, no new AWS resource validated.
+- Terraform `resource "aws_vpc" "dev"`: resource type versus Terraform-local resource name; AWS console Name requires a tag.
+- Resource references such as `aws_vpc.dev.id` create implicit dependencies.
+- VPC is created before subnets and an Internet Gateway that reference its ID; those sibling resources may be created in parallel after the VPC.
+- A default route can reference an existing route table and Internet Gateway, so both must exist first.
+- A public route table must be associated with its intended public subnets; merely creating a route table and IGW is insufficient.
+- Direct EC2 IPv4 Internet access also depends on public IPv4 addressing, route table association, SG/NACL rules, and workload health.
+- Learner correctly identified VPC/subnet dependencies and route-table/IGW route dependencies; predicted SG matters for EC2 access.
+- **Next Terraform review question (optional):** In `aws_route_table_association.public_a`, why must both `aws_subnet.public_a` and `aws_route_table.public` exist first?
+- **No advancement in CDC day or completion status** from these discussions.
+
 ## Restart Rule
 
 At the beginning of a new session:
