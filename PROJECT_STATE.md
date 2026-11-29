@@ -7,12 +7,12 @@
 
 - **Project:** Enterprise Secure Cloud Platform + Cloud SOC
 - **Pillar:** BUILD
-- **Week:** 2
-- **Day:** 9
-- **Architecture location:** AWS → DEV VPC → workload Security Groups / compute
-- **Current task:** Day 9 — focused Security Group and one compute workload lab
-- **Status:** Day 8 complete based on observed HTTPS test and learner-confirmed routing/cleanup; Day 9 not yet implemented
-- **Last updated:** 2026-11-21
+- **Week:** 3
+- **Day:** 11 (conceptual start; Days 9–10 verification pending)
+- **Architecture location:** AWS → IAM → workload identity → S3 / secrets
+- **Current task:** Day 11 — IAM concepts and least-privilege practice; reconcile Days 9–10 evidence
+- **Status:** Days 1–8 completed; Days 9–10 practiced and retrospectively documented, not formally closed; Day 11 conceptual learning next
+- **Last updated:** 2026-11-29
 
 ## Completed
 
@@ -80,6 +80,11 @@
 
 ## In Progress
 
+- Day 10: learner-confirmed S3 upload, anonymous denial, encryption verification and authorized download; private data-path test evidence and Block Public Access settings pending. See `docs/day-10-private-data-s3.md`.
+- Day 11: IAM, secrets and workload identity concepts and focused lab next; no implementation claimed.
+- Day 9: practiced SG reasoning and EC2 lab; exact test evidence and cleanup verification pending. See `docs/day-09-security-groups-compute.md`.
+
+
 ### Day 9 — Security Groups + one compute workload
 
 - [ ] Derive focused SG rules from access requirements.
@@ -146,9 +151,9 @@
 | VPC/subnets | Completed | Day 7 verified |
 | Routing/Internet edge | Completed (learner-confirmed) | HTTP 200 observed, route assignments and cleanup reported |
 | Security Groups/access matrix | In progress | Day 9 next lab |
-| Compute workload | Not started | Combined with Security Groups on accelerated Day 9 |
-| Data layer | Not started | Accelerated Day 10 |
-| Storage/encryption | Not started | Accelerated Day 10 |
+| Compute workload | Practiced | Two instances reported stopped; current inventory unverified |
+| Data layer | Practiced | Private path reasoning; test evidence pending |
+| Storage/encryption | Practiced | Learner-confirmed S3 tests; settings evidence pending |
 | IAM implementation | Not started | Accelerated Day 11 |
 | Secrets/workload identity | Not started | Accelerated Day 11 |
 | Load balancing/scaling test | Deferred | Build/validate later through Terraform if useful and cost-justified |
@@ -197,11 +202,11 @@ None yet. Cloud SOC incident exercises occur later in the CDC.
 
 ## Next Step
 
-Begin accelerated Day 9: derive a focused Security Group policy from a workload traffic requirement, predict allowed/denied behavior, carry out a minimal compute test if costs permit, capture evidence, and tear down temporary compute.
+Begin Day 11 IAM concepts and least-privilege practice. Reconcile outstanding Day 9–10 evidence and current AWS costs before further deployment.
 
 ## Progress Summary
 
-- **CDC position:** Accelerated Day 9 (not yet complete)
+- **CDC position:** Accelerated Day 11 conceptual start; Days 9–10 acceptance pending
 - **Fully completed days:** Days 1–8; Day 8 based on observed connectivity and learner-confirmed routing/cleanup.
 - **Current pillar:** BUILD
 - **Terraform:** accelerated Day 12
@@ -229,3 +234,10 @@ At the beginning of a new session:
 3. Confirm whether any temporary/billable AWS resources are still active.
 4. Resume from the first unchecked item under **In Progress**.
 5. Never mark a task completed without implementation and verification evidence.
+
+## Retrospective evidence update — 2026-11-29
+
+- `docs/day-09-security-groups-compute.md`
+- `docs/day-10-private-data-s3.md`
+- Two EC2 instances reported stopped and one small S3 object retained on 2026-11-21; live status unknown. No new AWS validation performed.
+- Scope revision requested on 2026-11-27 (remove OCI, CloudTrail, GuardDuty) is not applied in this documentation commit.
