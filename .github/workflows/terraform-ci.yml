@@ -1,0 +1,28 @@
+name: Terraform checks
+on:
+  pull_request:
+    paths:
+      - 'terraform/**'
+      - 'policy/**'
+      - '.github/workflows/terraform-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'terraform/**'
+      - 'policy/**'
+      - '.github/workflows/terraform-ci.yml'
+permissions:
+  contents: read
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check implementation status
+        shell: bash
+        run: |
+          if find terraform -name '*.tf' -print -quit | grep -q .; then
+            echo "::error::Terraform code exists; implement reviewed fmt, init -backend=false, validate and security scanning before merging."
+            exit 1
+          fi
+          echo "::notice::Scaffold only; no Terraform code to validate."

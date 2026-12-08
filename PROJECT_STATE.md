@@ -6,13 +6,13 @@
 ## Current Position
 
 - **Project:** Enterprise Secure Cloud Platform + Cloud SOC
-- **Pillar:** BUILD
+- **Pillar:** AUTOMATE
 - **Week:** 3
-- **Day:** 11 (conceptual start; Days 9–10 verification pending)
-- **Architecture location:** AWS → IAM → workload identity → S3 / secrets
-- **Current task:** Day 11 — IAM concepts and least-privilege practice; reconcile Days 9–10 evidence
-- **Status:** Days 1–8 completed; Days 9–10 practiced and retrospectively documented, not formally closed; Day 11 conceptual learning next
-- **Last updated:** 2026-11-29
+- **Day:** 12 preparation (Days 9–10 acceptance gaps remain)
+- **Architecture location:** Terraform → environment roots and modules
+- **Current task:** Terraform repository scaffold and safe migration inventory
+- **Status:** Days 1–8 complete; Days 9–10 practiced; Day 11 IAM/S3 real access validated, secrets deferred to Terraform; Terraform scaffold only
+- **Last updated:** 2026-12-08
 
 ## Completed
 
@@ -81,7 +81,7 @@
 ## In Progress
 
 - Day 10: learner-confirmed S3 upload, anonymous denial, encryption verification and authorized download; private data-path test evidence and Block Public Access settings pending. See `docs/day-10-private-data-s3.md`.
-- Day 11: IAM, secrets and workload identity concepts and focused lab next; no implementation claimed.
+- Day 11: IAM/S3 workload access validated; secrets implementation and rotation deferred to Terraform. See `docs/day-11-iam-workload-identity.md`.
 - Day 9: practiced SG reasoning and EC2 lab; exact test evidence and cleanup verification pending. See `docs/day-09-security-groups-compute.md`.
 
 
@@ -154,10 +154,10 @@
 | Compute workload | Practiced | Two instances reported stopped; current inventory unverified |
 | Data layer | Practiced | Private path reasoning; test evidence pending |
 | Storage/encryption | Practiced | Learner-confirmed S3 tests; settings evidence pending |
-| IAM implementation | Not started | Accelerated Day 11 |
-| Secrets/workload identity | Not started | Accelerated Day 11 |
+| IAM implementation | Manual lab validated | S3 read allowed, list denied |
+| Secrets/workload identity | Partial | Workload identity validated; secrets pending |
 | Load balancing/scaling test | Deferred | Build/validate later through Terraform if useful and cost-justified |
-| Terraform | Not started | Begins accelerated Day 12 |
+| Terraform | Scaffold only | No resources deployed from code |
 | Guardrails/IaC security | Not started | Begins accelerated Day 17 |
 | Logging/monitoring | Not started | Later AWS phase |
 | Cloud SOC | Not started | Dedicated detection/response phase later |
@@ -202,13 +202,13 @@ None yet. Cloud SOC incident exercises occur later in the CDC.
 
 ## Next Step
 
-Begin Day 11 IAM concepts and least-privilege practice. Reconcile outstanding Day 9–10 evidence and current AWS costs before further deployment.
+Inventory manual resources and check billing; verify local Terraform/AWS CLI/Git and temporary authentication; choose safe migration approach, then implement network module.
 
 ## Progress Summary
 
-- **CDC position:** Accelerated Day 11 conceptual start; Days 9–10 acceptance pending
+- **CDC position:** Day 12 preparation; Days 9–10 acceptance pending; Day 11 secrets deferred
 - **Fully completed days:** Days 1–8; Day 8 based on observed connectivity and learner-confirmed routing/cleanup.
-- **Current pillar:** BUILD
+- **Current pillar:** AUTOMATE
 - **Terraform:** accelerated Day 12
 - **Cloud SOC:** later phase
 
@@ -241,3 +241,9 @@ At the beginning of a new session:
 - `docs/day-10-private-data-s3.md`
 - Two EC2 instances reported stopped and one small S3 object retained on 2026-11-21; live status unknown. No new AWS validation performed.
 - Scope revision requested on 2026-11-27 (remove OCI, CloudTrail, GuardDuty) is not applied in this documentation commit.
+
+## 2026-12-08 transition
+
+- Repository scaffold created; no Terraform resources, scans or deployments claimed.
+- Real Day 11 S3 download succeeded and ListObjectsV2 denied as assumed role `ec2reads3`. See lab document. EC2 stop not confirmed; inventory and cost review required.
+- User requested Terraform-first, AWS-only implementation excluding OCI, CloudTrail and GuardDuty. ADR-011 records scope amendment; detailed CDC reconciliation remains pending. Existing historical documents preserved.
