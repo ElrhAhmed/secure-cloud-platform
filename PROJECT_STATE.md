@@ -247,3 +247,10 @@ At the beginning of a new session:
 - Repository scaffold created; no Terraform resources, scans or deployments claimed.
 - Real Day 11 S3 download succeeded and ListObjectsV2 denied as assumed role `ec2reads3`. See lab document. EC2 stop not confirmed; inventory and cost review required.
 - User requested Terraform-first, AWS-only implementation excluding OCI, CloudTrail and GuardDuty. ADR-011 records scope amendment; detailed CDC reconciliation remains pending. Existing historical documents preserved.
+
+## 2026-12-09 — Terraform bootstrap implementation
+
+- Learner reports manual infrastructure cleaned, Ubuntu/Bash, repository cloned and Terraform installed. AWS CLI login output confirmed non-root IAM user; provider plan and residual billing not verified.
+- Bootstrap code authored: S3 encryption, versioning, ownership, public access block, TLS deny, deletion protection. No deployment or test claimed yet.
+- CI updated to fmt/init/validate bootstrap only; security scanning and environment jobs pending. CI result not yet verified.
+- Next: review account, cost, local init/validate and first plan; apply only after review. Separate state access roles and environment backend locking remain pending.
