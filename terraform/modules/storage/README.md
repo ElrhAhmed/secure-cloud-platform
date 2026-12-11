@@ -1,12 +1,10 @@
-# storage module
+# Storage module
 
-**Status:** planned; no Terraform resources implemented.
+Creates a versioned encrypted S3 bucket and one harmless fixture.
 
-## Responsibility
-Private S3 artifacts, encryption, ownership and public access controls.
+| Interface | Values |
+|---|---|
+| Inputs | Unique bucket name and disposable lifecycle flag |
+| Outputs | Bucket name and ARN, fixture key and object ARN |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

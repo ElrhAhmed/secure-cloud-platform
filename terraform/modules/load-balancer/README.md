@@ -1,12 +1,10 @@
-# load-balancer module
+# Load Balancer module
 
-**Status:** planned; no Terraform resources implemented.
+Creates an ALB with one registered target per application subnet and an optional HTTPS listener.
 
-## Responsibility
-Public ALB, listeners, target groups and health checks; temporary validation only.
+| Interface | Values |
+|---|---|
+| Inputs | Public subnet and SG IDs, app port, instance IDs and optional ACM certificate |
+| Outputs | DNS name, target group ARN and CloudWatch metric dimensions |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

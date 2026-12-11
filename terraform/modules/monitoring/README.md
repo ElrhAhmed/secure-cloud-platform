@@ -1,12 +1,10 @@
-# monitoring module
+# Monitoring module
 
-**Status:** planned; no Terraform resources implemented.
+Creates Flow Logs and selected CloudWatch alarms.
 
-## Responsibility
-CloudWatch logs/metrics/alarms and VPC Flow Logs with bounded retention and cost controls.
+| Interface | Values |
+|---|---|
+| Inputs | VPC and delivery role, retention, ALB, RDS and EC2 metric dimensions |
+| Outputs | Flow log ID and log group name and ARN |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

@@ -1,12 +1,10 @@
-# security-groups module
+# Security Groups module
 
-**Status:** planned; no Terraform resources implemented.
+Uses standalone IPv4 and referenced SG rules. Database and endpoint response traffic uses stateful return paths.
 
-## Responsibility
-Flow-based ingress/egress rules for edge, application and data tiers.
+| Interface | Values |
+|---|---|
+| Inputs | VPC ID, app port, S3 prefix list and listener/connectivity settings |
+| Outputs | Tier security group IDs |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

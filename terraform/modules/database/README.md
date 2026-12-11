@@ -1,12 +1,10 @@
-# database module
+# Database module
 
-**Status:** planned; no Terraform resources implemented.
+Uses PostgreSQL 16 with TLS required, gp3 encryption and RDS-managed credentials.
 
-## Responsibility
-Private database subnet group and database settings; budget-gated deployment.
+| Interface | Values |
+|---|---|
+| Inputs | Data subnet IDs, DB SG, instance class, engine version and lifecycle inputs |
+| Outputs | RDS name, hostname and managed secret ARN |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

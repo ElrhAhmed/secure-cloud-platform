@@ -1,12 +1,10 @@
-# compute module
+# Compute module
 
-**Status:** planned; no Terraform resources implemented.
+Runs the application and manages host startup with cloud-init and systemd.
 
-## Responsibility
-Private EC2 workloads, secure metadata configuration and minimal application bootstrap.
+| Interface | Values |
+|---|---|
+| Inputs | Private subnet map, runtime identity and SG, AMI strategy, CA bundle and diagnostic configuration |
+| Outputs | Instance IDs by subnet key |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

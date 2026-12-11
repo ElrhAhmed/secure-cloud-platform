@@ -1,12 +1,10 @@
-# network module
+# Network module
 
-**Status:** planned; no Terraform resources implemented.
+Creates six route tables and their associations. Creates SSM and SSM Messages endpoints plus a Secrets Manager endpoint in DEV, or one NAT gateway. The S3 route is installed in the application tables.
 
-## Responsibility
-VPC, six subnets, explicit public/app/data route tables, IGW, S3 gateway endpoint; optional cost-reviewed egress.
+| Interface | Values |
+|---|---|
+| Inputs | CIDR and AZ pair, connectivity mode and endpoint policy inputs |
+| Outputs | VPC, tier subnet IDs and regional S3 prefix list |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

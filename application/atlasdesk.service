@@ -1,0 +1,28 @@
+[Unit]
+Description=AtlasDesk HTTP demonstration
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=atlasdesk
+Group=atlasdesk
+EnvironmentFile=/etc/atlasdesk/http.env
+ExecStart=/usr/bin/python3 /opt/atlasdesk/server.py --port ${APP_PORT} --node ${APP_NODE}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=169.254.169.254/32
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

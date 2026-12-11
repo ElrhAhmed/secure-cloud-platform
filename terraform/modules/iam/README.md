@@ -1,12 +1,10 @@
-# iam module
+# Iam module
 
-**Status:** planned; no Terraform resources implemented.
+EC2 and Flow Logs use separate trust policies and action scopes.
 
-## Responsibility
-Workload roles, scoped policies, trust relationships and EC2 instance profiles.
+| Interface | Values |
+|---|---|
+| Inputs | Exact object and optional secret ARNs, account, region and log-group ARN |
+| Outputs | Ready-to-use instance profile and delivery role ARN |
 
-## Implementation checklist
-- [ ] Define inputs, outputs and dependencies.
-- [ ] Implement main.tf, variables.tf, outputs.tf and versions.tf as appropriate.
-- [ ] Format, validate, scan and review plan.
-- [ ] Test expected behavior and security boundaries; record evidence and cleanup.
+See the [architecture](../../../docs/architecture.md) and [acceptance tests](../../../docs/ACCEPTANCE_TESTS.md) for verification and context.

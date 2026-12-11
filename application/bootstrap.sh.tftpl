@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+umask 027
+
+getent passwd atlasdesk >/dev/null || useradd --system --user-group --no-create-home --shell /sbin/nologin atlasdesk
+install -d -m 0755 /opt/atlasdesk /etc/atlasdesk
+
+install_encoded() {
+  local path="$1" mode="$2" content="$3"
+  install -m "$mode" /dev/null "$path"
+  printf '%s' "$content" | base64 --decode > "$path"
+}
+
+install_encoded /opt/atlasdesk/server.py 0644 '${server}'
+install_encoded /opt/atlasdesk/diagnose.py 0700 '${diagnose}'
+install_encoded /etc/atlasdesk/config.json 0600 '${config}'
+install_encoded /etc/atlasdesk/rds-ca.pem 0644 '${rds_ca}'
+install_encoded /etc/atlasdesk/http.env 0644 '${http_env}'
+install_encoded /etc/systemd/system/atlasdesk.service 0644 '${http_unit}'
+install_encoded /etc/systemd/system/atlasdesk-tools.service 0644 '${tools_unit}'
+
+systemctl daemon-reload
+systemctl enable --now atlasdesk.service
+systemctl enable --now amazon-ssm-agent.service
+systemctl enable --now --no-block atlasdesk-tools.service

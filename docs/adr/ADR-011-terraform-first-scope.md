@@ -1,12 +1,13 @@
-# ADR-011 — Terraform-first remaining implementation and reduced scope
+# ADR-011 — Scope and execution boundaries
 
-Date: 2026-12-08. Status: accepted user direction; detailed CDC reconciliation pending.
+**Status** Accepted, 2026-12-10.
 
-## Decision
-After the manual IAM/S3 lab, implement remaining infrastructure using Terraform, with CLI/console for verification and essential bootstrap. AWS only; remove OCI, CloudTrail and GuardDuty from remaining implementation per user request. Preserve historical documentation. No auto-apply.
+**Context** AtlasDesk began as manual networking, S3 and IAM labs. The prior design considered OCI, CloudTrail and GuardDuty.
 
-## Trade-offs
-CloudWatch and VPC Flow Logs do not replace API audit logs or managed threat detection. Do not claim actor attribution from these sources alone. Rework incident cases around available evidence, configuration comparisons and controlled tests. Preserve security/recovery learning and evidence requirements.
+**Decision** Complete remaining infrastructure in Terraform for AWS Paris. Prepare all roots before any live work. The operator may deploy and destroy DEV after account, eligibility, cost and plan review. STAGING and PROD are offline designs. Use AWS Free Plan only, with zero out-of-pocket spending. Preserve previous lab artifacts.
 
-## Verification
-Reviewed plans, deployed DEV, scoped authorization and connectivity tests, security scans, monitoring evidence, rebuild and cleanup. CDC detailed acceptance criteria must be reconciled explicitly before final release.
+**Alternatives** Continue manual provisioning, add a second cloud, or activate API auditing and managed detections. Each expands the work or conflicts with approved scope.
+
+**Security and operations** Preserve segmentation, workload identity, encryption, detection, recovery and review controls. Replace API-attribution and managed-detection exercises with controlled S3 authorization, flow-log, configuration-review, availability and drift exercises. Flow Logs record network metadata. Management API history and actor attribution are visibility gaps.
+
+**Cost** Verify action-level Free Plan availability and credit applicability before deployment. An unsupported required service blocks the full demonstration.

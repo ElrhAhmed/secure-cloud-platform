@@ -29,3 +29,25 @@ terraform.rc
 *.pfx
 credentials
 .DS_Store
+
+# Local backend settings and offline validation working files
+*.tfbackend
+!*.tfbackend.example
+.validation/
+__pycache__/
+*.py[cod]
+
+# Private study and project administration
+/AGENTS.md
+/CDC.md
+/PROJECT_STATE.md
+/IMPLEMENTATION_SPEC.md
+/IMPLEMENTATION_REPORT.md
+/INTERVIEW_GUIDE.md
+/CLOUD_PLATFORM_TUTOR_SKILLS.md
+/docs/IMPLEMENTATION_REPORT.md
+/docs/INTERVIEW_GUIDE.md
+/docs/day-*.md
+/docs/learning-log.md
+/docs/project-notebook.md
+/docs/implementation-roadmap.md

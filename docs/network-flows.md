@@ -1,10 +1,14 @@
-# Network flows (target, not yet deployed)
+# Terraform network flows
 
-| Source | Destination | Protocol | Purpose |
+| Source | Destination | Transport | Control |
 |---|---|---|---|
-| Internet | Public ALB | HTTPS 443 | Application entry |
-| ALB | Private app SG | Application port TBD | Forward requests |
-| App SG | Private DB SG | DB port TBD | Data access |
-| App SG | Regional S3 prefix list | HTTPS 443 | Private artifact access |
+| Internet | ALB | TCP 80, optional 443 | Public route via IGW and only internet-facing SG |
+| ALB SG | App SG | TCP 8080 | Referenced SG rules in both directions of policy evaluation |
+| App SG | Database SG | TCP 5432 with PostgreSQL TLS | Source and destination SG references |
+| App SG | Regional S3 managed prefix list | TCP 443 | Gateway endpoint routes and restricted endpoint policy |
+| App SG | Interface endpoint SG | TCP 443 | Private DNS with SG references in endpoint mode |
+| App SG | Public AWS endpoints | TCP 443 | Optional private default routes via one NAT gateway |
+| Host | Amazon-provided DNS | DNS | VPC resolver and private endpoint DNS |
+| VPC Flow Logs service | CloudWatch Logs | AWS service API | Delivery role scoped to the log group |
 
-Separate route tables for public, app and data. No direct internet ingress to app or database. Administrative access method TBD; no broad SSH. Validate exact ports and deny cases during implementation.
+Public subnets have explicit default routes to the Internet Gateway. Endpoints mode gives the private app subnets local VPC and S3 routes. NAT mode adds IPv4 default routes to the app subnets. Data subnets have local VPC routing for private traffic and no Internet or S3 gateway default route. All six subnets disable automatic public IPv4 assignment. Security groups are stateful, so response traffic for permitted connections requires no reciprocal client rule. Use [acceptance tests](ACCEPTANCE_TESTS.md) to verify effective paths.

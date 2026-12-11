@@ -1,0 +1,16 @@
+[Unit]
+Description=Install AtlasDesk diagnostic clients from the Amazon Linux repository
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=1800
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/timeout 240 /usr/bin/dnf -y --setopt=ip_resolve=4 --disablerepo=* --enablerepo=amazonlinux install postgresql16 awscli-2
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

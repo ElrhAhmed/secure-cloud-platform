@@ -1,5 +1,5 @@
-# DEV environment
+# DEV root
 
-**Status:** planned, not deployed.
+Temporary operator deployment only. Uses the `dev/terraform.tfstate` key and shared platform modules.
 
-First implementation and disposable validation environment. Define distinct CIDRs, tags and settings before deployment. Compose shared modules rather than copying resource definitions. Add provider/version/backend settings and example variables during implementation.
+Run offline checks from the repository root with `scripts/terraform-offline.sh dev`. See the [deployment guide](../../../docs/DEPLOYMENT.md) for the operator sequence.

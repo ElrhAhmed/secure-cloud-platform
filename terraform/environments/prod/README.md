@@ -1,5 +1,5 @@
-# PROD environment
+# PROD root
 
-**Status:** planned, not deployed.
+Offline environment design. Keep undeployed. Uses the `prod/terraform.tfstate` key and shared platform modules.
 
-Separate root and state; plan-only until a deployment is explicitly cost-approved. Define distinct CIDRs, tags and settings before deployment. Compose shared modules rather than copying resource definitions. Add provider/version/backend settings and example variables during implementation.
+Run offline checks from the repository root with `scripts/terraform-offline.sh prod`. See the [deployment guide](../../../docs/DEPLOYMENT.md) for the operator sequence.
