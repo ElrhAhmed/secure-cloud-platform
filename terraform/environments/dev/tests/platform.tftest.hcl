@@ -9,6 +9,10 @@ mock_provider "aws" {
     defaults = { partition = "aws" }
   }
 
+  mock_data "aws_ssm_parameter" {
+    defaults = { value = "ami-0123456789abcdef0" }
+  }
+
   mock_resource "aws_s3_bucket" {
     defaults = { arn = "arn:aws:s3:::mock-atlasdesk-test" }
   }
@@ -112,6 +116,19 @@ run "endpoint_profile" {
       output.controls.audit_log_file_validation
     )
     error_message = "DEV owns the account's multi-Region management-events trail with log file validation."
+  }
+}
+
+run "public_ami_parameter" {
+  command = plan
+
+  variables {
+    ami_id = null
+  }
+
+  assert {
+    condition     = length(output.inventory.instances) == 2
+    error_message = "Without a pinned AMI the platform resolves the AL2023 public parameter for both hosts."
   }
 }
 

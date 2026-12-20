@@ -132,6 +132,36 @@ run "private_ec2" {
   }
 }
 
+run "oversized_user_data_rejected" {
+  command = plan
+
+  module {
+    source = "../../modules/compute"
+  }
+
+  variables {
+    name              = "atlasdesk-dev"
+    environment       = "dev"
+    subnet_ids        = { app_a = "subnet-0123456789abcdef0" }
+    security_group_id = "sg-0123456789abcdef0"
+    instance_profile  = "atlasdesk-test"
+    instance_type     = "t3.micro"
+    ami_id            = "ami-0123456789abcdef0"
+    app_port          = 8080
+    # About 64 KB of high-entropy text that gzip cannot bring under the 16 KiB limit.
+    rds_ca_bundle = join("", [for index in range(1000) : sha256(tostring(index))])
+    app_config = {
+      region                = "eu-west-3"
+      bucket                = "atlasdesk-test"
+      key                   = "samples/welcome.txt"
+      db_hostname           = "mock.example.invalid"
+      diagnostic_secret_arn = null
+    }
+  }
+
+  expect_failures = [aws_instance.app]
+}
+
 run "private_postgres" {
   command = plan
 
