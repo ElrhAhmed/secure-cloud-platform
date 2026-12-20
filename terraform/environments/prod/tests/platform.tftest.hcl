@@ -104,6 +104,14 @@ run "endpoint_profile" {
     )
     error_message = "PROD must keep its reviewed deletion protection and Multi-AZ profile."
   }
+
+  assert {
+    condition = (
+      !output.controls.audit_trail_enabled &&
+      output.inventory.audit_trail == null
+    )
+    error_message = "PROD shares the account and must not create a second, paid trail."
+  }
 }
 
 # Resource IDs are unknown in a mocked plan. A mocked apply creates no infrastructure and

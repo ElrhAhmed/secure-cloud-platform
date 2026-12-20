@@ -104,6 +104,14 @@ run "endpoint_profile" {
     )
     error_message = "STAGING must keep its reviewed deletion protection and Multi-AZ profile."
   }
+
+  assert {
+    condition = (
+      !output.controls.audit_trail_enabled &&
+      output.inventory.audit_trail == null
+    )
+    error_message = "STAGING shares the account and must not create a second, paid trail."
+  }
 }
 
 run "persistent_profile_requires_deletion_protection" {
@@ -127,6 +135,7 @@ run "persistent_profile_requires_deletion_protection" {
     backup_retention_days = 7
     deletion_protection   = false
     log_retention_days    = 7
+    enable_audit_trail    = false
     certificate_arn       = null
   }
 

@@ -12,6 +12,9 @@ module "platform" {
   deletion_protection   = false
   log_retention_days    = 3
 
+  # DEV owns the account's single management-events trail.
+  enable_audit_trail = true
+
   connectivity_mode  = var.connectivity_mode
   availability_zones = var.availability_zones
   ami_id             = var.ami_id

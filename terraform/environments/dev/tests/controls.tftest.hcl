@@ -355,3 +355,70 @@ run "protected_persistent_postgres" {
     error_message = "The persistent Multi-AZ profile must retain deletion protection and backups."
   }
 }
+
+run "management_audit_trail" {
+  command = plan
+
+  module {
+    source = "../../modules/audit"
+  }
+
+  variables {
+    name       = "atlasdesk-dev"
+    account_id = "000000000000"
+    region     = "eu-west-3"
+    disposable = true
+  }
+
+  assert {
+    condition = (
+      aws_cloudtrail.management.is_multi_region_trail &&
+      aws_cloudtrail.management.include_global_service_events &&
+      aws_cloudtrail.management.enable_log_file_validation &&
+      aws_cloudtrail.management.enable_logging &&
+      aws_cloudtrail.management.s3_bucket_name == "atlasdesk-dev-trail-000000000000-eu-west-3" &&
+      one(aws_cloudtrail.management.event_selector).include_management_events &&
+      one(aws_cloudtrail.management.event_selector).read_write_type == "All" &&
+      length(one(aws_cloudtrail.management.event_selector).data_resource) == 0 &&
+      length(aws_cloudtrail.management.insight_selector) == 0
+    )
+    error_message = "One multi-Region management-events trail with log file validation and no paid data events or Insights."
+  }
+
+  assert {
+    condition = (
+      aws_s3_bucket.trail.force_destroy &&
+      aws_s3_bucket_public_access_block.trail.block_public_acls &&
+      aws_s3_bucket_public_access_block.trail.ignore_public_acls &&
+      aws_s3_bucket_public_access_block.trail.block_public_policy &&
+      aws_s3_bucket_public_access_block.trail.restrict_public_buckets &&
+      one(aws_s3_bucket_ownership_controls.trail.rule).object_ownership == "BucketOwnerEnforced" &&
+      one(one(aws_s3_bucket_server_side_encryption_configuration.trail.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256" &&
+      one(aws_s3_bucket_versioning.trail.versioning_configuration).status == "Enabled" &&
+      one(aws_s3_bucket_lifecycle_configuration.trail.rule).status == "Enabled"
+    )
+    error_message = "The CloudTrail bucket must be private, ACL-free, encrypted, versioned and lifecycle-managed."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_s3_bucket_policy.trail.policy).Statement) == 3 &&
+      anytrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Effect == "Deny" && statement.Action == "s3:*" &&
+        statement.Condition.Bool["aws:SecureTransport"] == "false"
+      ]) &&
+      alltrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Effect == "Deny" || (
+          statement.Principal == { Service = "cloudtrail.amazonaws.com" } &&
+          statement.Condition.StringEquals["aws:SourceArn"] == "arn:aws:cloudtrail:eu-west-3:000000000000:trail/atlasdesk-dev"
+        )
+      ]) &&
+      anytrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Action == "s3:PutObject" &&
+        statement.Resource == "arn:aws:s3:::atlasdesk-dev-trail-000000000000-eu-west-3/AWSLogs/000000000000/*" &&
+        statement.Condition.StringEquals["s3:x-amz-acl"] == "bucket-owner-full-control"
+      ])
+    )
+    error_message = "Only CloudTrail, for this trail, may write log files, and only under the account prefix over TLS."
+  }
+}

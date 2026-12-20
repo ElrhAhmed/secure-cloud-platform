@@ -12,6 +12,9 @@ module "platform" {
   deletion_protection   = true
   log_retention_days    = 7
 
+  # The trail is account-level and owned by the DEV root in the shared account.
+  enable_audit_trail = false
+
   connectivity_mode  = var.connectivity_mode
   availability_zones = var.availability_zones
   ami_id             = var.ami_id

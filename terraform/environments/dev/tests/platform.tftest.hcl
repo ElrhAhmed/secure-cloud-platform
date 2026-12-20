@@ -104,6 +104,15 @@ run "endpoint_profile" {
     )
     error_message = "DEV must keep its reviewed deletion protection and Multi-AZ profile."
   }
+
+  assert {
+    condition = (
+      output.controls.audit_trail_enabled &&
+      output.controls.audit_trail_multi_region &&
+      output.controls.audit_log_file_validation
+    )
+    error_message = "DEV owns the account's multi-Region management-events trail with log file validation."
+  }
 }
 
 run "nat_and_https_profile" {

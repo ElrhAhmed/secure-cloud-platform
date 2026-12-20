@@ -18,6 +18,16 @@ module "storage" {
   disposable  = local.disposable
 }
 
+module "audit" {
+  source = "../audit"
+  count  = var.enable_audit_trail ? 1 : 0
+
+  name       = local.name
+  account_id = var.account_id
+  region     = var.region
+  disposable = local.disposable
+}
+
 module "network" {
   source = "../network"
 

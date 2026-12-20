@@ -95,3 +95,9 @@ variable "deletion_protection" {
     error_message = "Persistent environments must enable deletion protection."
   }
 }
+
+variable "enable_audit_trail" {
+  description = "Create the account's management-events CloudTrail trail. Enable in one root per account."
+  type        = bool
+  nullable    = false
+}
