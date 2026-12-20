@@ -1,6 +1,6 @@
 # Deploy readiness
 
-Status as of 2026-12-20: the repository is ready for a reviewed DEV deployment. Every offline check passes: repository guards, `terraform validate` and native tests for all four roots, and Checkov with 0 failed checks. Nothing has been applied. The remaining risks below can only be settled against the real AWS account. Work through them during preflight, before the first `terraform apply`.
+Status as of 2026-12-20: the repository is ready for a reviewed DEV deployment. Every offline check passes: repository guards, `terraform validate` and native tests for all four roots, and Checkov with 0 failed checks. Nothing has been applied. Read-only plans for bootstrap and DEV succeeded against the target account, and the read-only preflight checks found no blockers. The remaining risks below still need to be checked on deploy day, before the first `terraform apply`.
 
 ## What changed
 
@@ -41,6 +41,28 @@ Checkov 3.2.497 reports 166 passed, 0 failed and 58 skipped. Each skip is an inl
 | CKV_AWS_252 | CloudTrail | No SNS consumer for delivery notifications. |
 | CKV2_AWS_10 | CloudTrail | CloudWatch Logs delivery would be a second, paid copy. |
 
+## Read-only plan results
+
+On 2026-12-20, read-only plans ran against the target account under the approved non-root operator identity. Bootstrap used local state. DEV used a temporary local backend that was removed afterwards. No plan file was saved, no state was written and nothing was applied.
+
+| Root | Result |
+|---|---|
+| Bootstrap | `Plan: 7 to add, 0 to change, 0 to destroy.` No errors or warnings. |
+| DEV (default endpoint mode, trail enabled) | `Plan: 81 to add, 0 to change, 0 to destroy.` No errors or warnings. |
+
+The read-only preflight checks found:
+
+| Check | Result |
+|---|---|
+| Availability Zones | Three AZs available. The plan selected `eu-west-3a` and `eu-west-3b`, and `t3.micro` is offered in all three. |
+| AMI | The AL2023 x86_64 public parameter resolved to an available image marked free-tier eligible. |
+| PostgreSQL | Versions 16.11 to 16.16 are offered on `db.t4g.micro` with gp3. Engine `16` alone resolves to the AWS default minor version. |
+| VPC endpoints | The S3 gateway and the SSM, SSM Messages and Secrets Manager interface services are available in all three AZs. |
+| CloudTrail | No existing trail in the account, so the DEV trail is the free first copy of management events. |
+| Name collisions | No `atlasdesk-` IAM roles, RDS instances or log groups, and no bucket matching a Terraform-managed name. |
+
+One leftover S3 bucket from the earlier manual labs remains. It does not collide with any Terraform name, but teardown will not remove it. See [pre-deploy cleanup](#pre-deploy-cleanup).
+
 ## Remaining risks
 
 Mocked plans prove configuration logic, not that AWS will accept it in a given account. Each row names the read-only check that settles the risk.
@@ -59,7 +81,6 @@ Mocked plans prove configuration logic, not that AWS will accept it in a given a
 | CloudTrail final delivery during teardown | Timing race between trail deletion and bucket deletion | None in advance | Review and apply a fresh destroy plan if bucket deletion reports `BucketNotEmpty`. |
 | Audit evidence lost at teardown | The DEV trail bucket is disposable | Export log files and digests before teardown | Event history still keeps 90 days of management events at no charge. |
 | Billing lag | Charges appear up to a day later | Budget alert below | Recheck Billing after 24 to 48 hours. |
-| Stale saved plan | A gitignored `terraform/bootstrap/bootstrap.tfplan` from an earlier session exists on the workstation | `ls terraform/bootstrap/*.tfplan` | Do not apply it. Delete it and generate a fresh plan. |
 
 ## Prerequisites
 
@@ -84,6 +105,10 @@ Mocked plans prove configuration logic, not that AWS will accept it in a given a
 5. Quotas: VPCs, Elastic IPs (NAT mode only), interface endpoints and RDS instances in Paris.
 6. Permissions: simulated as in the risk table.
 
+### Pre-deploy cleanup
+
+One S3 bucket created during the manual labs, before Terraform, still exists in the account. It is outside every Terraform state, so neither the DEV plan nor teardown accounts for it, and its storage keeps accruing. Before deploy day, confirm it holds no evidence you still need, then empty it, including all object versions, and delete it through the console or the lab's original procedure. List it again with the `atlasdesk-` bucket check in the [deployment guide](DEPLOYMENT.md) to confirm it is gone.
+
 ### Budget alert
 
 Before bootstrap, create a monthly cost budget of $1 in AWS Budgets with email alerts at 50% and 100% of actual cost and at 100% of forecast. Add a Free Tier usage alert if the account offers one. Budgets without actions are free. The alert does not stop spending, and Billing data lags, so the 24-hour teardown deadline remains the main control.
@@ -91,15 +116,25 @@ Before bootstrap, create a monthly cost budget of $1 in AWS Budgets with email a
 ## Deploy order
 
 1. **Offline checks** in a credential-free shell at the reviewed commit: `scripts/check-repository.sh`, `scripts/terraform-offline.sh` for `bootstrap`, `dev`, `staging` and `prod`, and `checkov --directory terraform --framework terraform --skip-download --compact`. Confirm CI is green for the same commit.
-2. **Preflight**: authenticate, confirm the account, and run the read-only discovery commands in the [deployment guide](DEPLOYMENT.md). Pin the AZs, AMI and PostgreSQL minor version. Decide on the connectivity mode and the trail. Record the teardown deadline.
+2. **Preflight**: authenticate, confirm the account, and run the read-only discovery commands in the [deployment guide](DEPLOYMENT.md). Choose the AZs, AMI and PostgreSQL minor version to pin in step 5. Decide on the connectivity mode and the trail. Record the teardown deadline.
 3. **Bootstrap**: in `terraform/bootstrap`, run `init` and `plan -out`, and review the plan. It should contain only the state bucket and its six controls: public access block, ownership, versioning, encryption, lifecycle and policy. Apply that saved plan. Verify the controls with read-only `s3api` calls. Store an encrypted copy of the local state outside Git.
 4. **DEV backend**: download and inspect the Paris RDS CA bundle. Write the private `backend.s3.tfbackend`, confirm bucket ownership with `head-bucket --expected-bucket-owner`, and run `terraform init -lockfile=readonly`.
-5. **DEV plan**: `terraform plan -out=dev.tfplan`. With default settings, expect **81 to add, 0 to change, 0 to destroy**: 82 with NAT and HTTPS, 73 with the trail disabled. Stop on any change, destroy or unexpected resource.
-6. **DEV apply**: record `deploy_start_utc`, then apply the saved plan. RDS takes about 10 to 15 minutes, and the instances start after the database endpoint exists. Then run `terraform output -json controls` and check deletion protection false, Flow Log coverage true, no unattached security groups, and the trail multi-Region with validation.
-7. **Acceptance**: run AT-01 to AT-19 in the [acceptance guide](ACCEPTANCE_TESTS.md) and record sanitized results in the [evidence record](../evidence/README.md).
-8. **Evidence export**: copy the sanitized evidence, including CloudTrail log files and digests if they are needed.
-9. **Teardown** before the deadline: follow the [teardown guide](TEARDOWN.md), verify the inventory is empty and keep the state backend.
-10. **Reconciliation**: recheck Billing and credits after 24 to 48 hours. Retire bootstrap only through its separate procedure.
+5. **Deploy-day pinned values**: in the DEV shell, set the three inputs below before the final plan, so the reviewed plan and the apply use the same image, zones and database version. Recheck each value on the day, because the public AMI parameter moves to newer images and RDS can retire minor versions. Use `aws ssm get-parameter` with `aws ec2 describe-images` for the AMI, `describe-instance-type-offerings` for the zones and `describe-orderable-db-instance-options` for the engine, as in the [deployment guide](DEPLOYMENT.md). If a value is no longer valid, choose a current one and record why.
+
+   ```bash
+   export TF_VAR_ami_id="$(aws ssm get-parameter \
+     --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
+     --query Parameter.Value --output text)"
+   export TF_VAR_availability_zones='["eu-west-3a","eu-west-3b"]'
+   export TF_VAR_db_engine_version=16.16   # planned; confirm it is still offered on db.t4g.micro
+   ```
+
+6. **DEV plan**: `terraform plan -out=dev.tfplan`. With default settings, expect **81 to add, 0 to change, 0 to destroy**: 82 with NAT and HTTPS, 73 with the trail disabled. Stop on any change, destroy or unexpected resource.
+7. **DEV apply**: record `deploy_start_utc`, then apply the saved plan. RDS takes about 10 to 15 minutes, and the instances start after the database endpoint exists. Then run `terraform output -json controls` and check deletion protection false, Flow Log coverage true, no unattached security groups, and the trail multi-Region with validation.
+8. **Acceptance**: run AT-01 to AT-19 in the [acceptance guide](ACCEPTANCE_TESTS.md) and record sanitized results in the [evidence record](../evidence/README.md).
+9. **Evidence export**: copy the sanitized evidence, including CloudTrail log files and digests if they are needed.
+10. **Teardown** before the deadline: follow the [teardown guide](TEARDOWN.md), verify the inventory is empty and keep the state backend.
+11. **Reconciliation**: recheck Billing and credits after 24 to 48 hours. Retire bootstrap only through its separate procedure.
 
 ## How the platform works
 
