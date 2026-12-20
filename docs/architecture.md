@@ -1,6 +1,6 @@
 # Architecture
 
-AtlasDesk runs a synthetic support application behind a public IPv4 ALB in AWS Paris. The [diagram](../diagrams/architecture-terraform.mmd) shows default DEV. Solid arrows represent request paths and dashed arrows indicate placement, identity or service relationships.
+AtlasDesk runs a synthetic support application behind a public IPv4 ALB in AWS Paris. The [diagram](../diagrams/architecture-terraform.mmd) shows the DEV request path from the Internet to the isolated data tier. Outbound paths are described below.
 
 | Tier | DEV | STAGING | PROD |
 |---|---|---|---|
