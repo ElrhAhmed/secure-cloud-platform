@@ -83,7 +83,7 @@ done
 checkov --directory terraform --framework terraform --skip-download --compact
 ```
 
-See the [verification record](evidence/README.md) for observed checks. Checkov reports no failures. Every skipped check is justified in the [policy register](policy/README.md). Any new unresolved finding blocks deployment. Live Terraform deployment evidence is pending.
+See the [verification record](evidence/README.md) for observed checks. Checkov reports no failures. Every skipped check is justified in the [policy register](policy/README.md). Any new unresolved finding blocks deployment. Live Terraform deployment evidence is pending. [Deploy readiness](docs/DEPLOY-READINESS.md)
 
 The operator confirms Paris service eligibility, quotas, credits and a reviewed cost estimate, then applies the separate bootstrap and one complete DEV plan. Acceptance covers both ALB targets, IAM allowed/denied cases, private database TLS, state locking, flow logs and recovery. Keep DEV under 24 hours. The planning allowance is about $10 in credits for the modeled usage, with a $30 ceiling and zero out-of-pocket spending. Remove DEV before retiring its state backend. Verify workload inventory and delayed Billing separately.
 

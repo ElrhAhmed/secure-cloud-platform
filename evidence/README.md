@@ -2,10 +2,11 @@
 
 | Check | Observed result |
 |---|---|
-| Repository and application | Terraform formatting, shell and Python syntax, repository links and sensitive-file checks passed. Four offline application tests passed. |
-| Terraform local initialization | All four roots initialized with `-backend=false` and the cached, checksum-verified AWS provider. |
-| Terraform provider validation and mocked plans | All four roots encountered `setsockopt: operation not permitted` when the provider tried to open its local RPC socket. Plan assertions did not execute. |
-| Checkov | Executable unavailable locally and the dependency download could not reach PyPI from the sandbox. CI has no observed result. |
+| Repository and application | 2026-12-20: Terraform formatting, shell and Python syntax, repository links and sensitive-file checks passed. Four offline application tests passed. |
+| Terraform local initialization | 2026-12-20: all four roots initialized with `-backend=false` and the checksum-verified AWS provider 6.75.0. |
+| Terraform validation and mocked tests | 2026-12-20, Terraform 1.17.3: all four roots validated. Native tests passed: bootstrap 1, DEV 16, STAGING 3 and PROD 2, with no failures. |
+| Checkov | 2026-12-20, Checkov 3.2.497: 166 passed, 0 failed, 58 skipped. Skips are justified in the [policy register](../policy/README.md). The first scan of `main` reported 24 failures. |
+| Continuous integration | Recorded on the pull request for `fix/deploy-readiness`. |
 | Live Terraform verification | Pending operator deployment. Success and failure expectations are in the [acceptance guide](../docs/ACCEPTANCE_TESTS.md). |
 
 ## Earlier manual observations
