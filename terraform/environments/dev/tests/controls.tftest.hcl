@@ -30,7 +30,7 @@ run "isolated_subnets_and_service_routes" {
   }
 
   assert {
-    condition = { for key, subnet in aws_subnet.tier : key => subnet.cidr_block } == tomap({
+    condition = tomap({ for key, subnet in aws_subnet.tier : key => subnet.cidr_block }) == tomap({
       public_a = "10.10.1.0/24", public_b = "10.10.2.0/24", app_a = "10.10.11.0/24"
       app_b    = "10.10.12.0/24", data_a = "10.10.21.0/24", data_b = "10.10.22.0/24"
     })
