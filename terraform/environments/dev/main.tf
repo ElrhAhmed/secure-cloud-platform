@@ -13,7 +13,7 @@ module "platform" {
   log_retention_days    = 3
 
   # DEV owns the account's single management-events trail.
-  enable_audit_trail = true
+  enable_audit_trail = var.enable_audit_trail
 
   connectivity_mode  = var.connectivity_mode
   availability_zones = var.availability_zones

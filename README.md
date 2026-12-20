@@ -39,10 +39,11 @@ Setting `connectivity_mode = "nat"` replaces the interface endpoints with a sing
 | VPC, ALB, EC2 and RDS | Segmented ingress, web and data tiers, with EC2 and PostgreSQL privately addressed |
 | S3 and native Terraform S3 locking | Encrypted application storage and a separate versioned state bucket with per-environment lockfiles |
 | IAM, Systems Manager and Secrets Manager | Temporary EC2 credentials, Session Manager access, exact S3 object permissions and RDS-managed credentials |
-| CloudWatch and VPC Flow Logs | Target health, 5xx, CPU and network telemetry. Application logs remain on the hosts. |
+| CloudWatch, VPC Flow Logs and RDS logs | Target health, 5xx, CPU, network and PostgreSQL telemetry. Application logs remain on the hosts. |
+| CloudTrail | One multi-Region management-events trail owned by DEV, with log file validation and a dedicated private, encrypted, versioned bucket |
 | GitHub Actions and Checkov | Read-only repository CI with offline Terraform validation, native mocked plans and a strict IaC scan |
 
-Security-group references permit ALB-to-app and app-to-database traffic. EC2 requires IMDSv2. EBS, RDS and S3 are encrypted at rest. S3 disables ACLs, blocks public access and enforces HTTPS. The DEV database diagnostic is root-only and verifies the RDS hostname and CA. Persistent environments omit the master-secret grant. [Security design](docs/security-model.md) · [IAM matrix](docs/iam-matrix.md)
+Security-group references permit ALB-to-app and app-to-database traffic. EC2 requires IMDSv2. EBS, RDS and S3 are encrypted at rest. RDS and the ALB keep deletion protection on outside DEV. S3 disables ACLs, blocks public access and enforces HTTPS. The DEV database diagnostic is root-only and verifies the RDS hostname and CA. Persistent environments omit the master-secret grant. [Security design](docs/security-model.md) · [IAM matrix](docs/iam-matrix.md)
 
 ## Terraform layout
 
@@ -64,7 +65,7 @@ Security-group references permit ALB-to-app and app-to-database traffic. EC2 req
 | Root | Network or scope | Lifecycle |
 |---|---|---|
 | Bootstrap | Separate local state | Operator creates the versioned remote state bucket first |
-| DEV | `10.10.0.0/16` | Temporary deployment, small nodes, Single-AZ RDS, bounded log retention |
+| DEV | `10.10.0.0/16` | Temporary deployment, small nodes, Single-AZ RDS, bounded log retention, the account's CloudTrail trail |
 | STAGING | `10.20.0.0/16` | Undeployed reference, larger nodes and database deletion protection |
 | PROD | `10.30.0.0/16` | Undeployed reference with Multi-AZ RDS and longer backup retention |
 
@@ -82,7 +83,7 @@ done
 checkov --directory terraform --framework terraform --skip-download --compact
 ```
 
-See the [verification record](evidence/README.md) for observed checks. Any unresolved Checkov finding requiring remediation blocks deployment. Provider-backed verification, CI results and Terraform deployment evidence are pending.
+See the [verification record](evidence/README.md) for observed checks. Checkov reports no failures. Every skipped check is justified in the [policy register](policy/README.md). Any new unresolved finding blocks deployment. Live Terraform deployment evidence is pending.
 
 The operator confirms Paris service eligibility, quotas, credits and a reviewed cost estimate, then applies the separate bootstrap and one complete DEV plan. Acceptance covers both ALB targets, IAM allowed/denied cases, private database TLS, state locking, flow logs and recovery. Keep DEV under 24 hours. The planning allowance is about $10 in credits for the modeled usage, with a $30 ceiling and zero out-of-pocket spending. Remove DEV before retiring its state backend. Verify workload inventory and delayed Billing separately.
 
@@ -90,4 +91,4 @@ The operator confirms Paris service eligibility, quotas, credits and a reviewed 
 
 ## Operational trade-offs
 
-DEV uses fixed application hosts, a Single-AZ database and HTTP at the public edge unless an existing matching ACM certificate is configured. ALB-to-target traffic uses HTTP. The DEV diagnostic relies on a privileged RDS credential and a trusted host. A persistent workload needs a dedicated SQL identity. Local application logs and short Flow Logs retention require timely evidence collection. The available telemetry covers operational and network behavior. Management API audit and actor attribution are outside this scope. [SOC playbook](docs/soc/README.md) · [Recovery](docs/runbooks/README.md) · [Decisions](docs/adr/ADR-011-terraform-first-scope.md)
+DEV uses fixed application hosts, a Single-AZ database and HTTP at the public edge unless an existing matching ACM certificate is configured. ALB-to-target traffic uses HTTP. The DEV diagnostic relies on a privileged RDS credential and a trusted host. A persistent workload needs a dedicated SQL identity. Local application logs and short Flow Logs retention require timely evidence collection. The available telemetry covers operational and network behavior, and CloudTrail records management API calls with actor attribution. Data-plane reads and managed threat detection are outside this scope. DEV teardown removes the trail logs, so export evidence first. [SOC playbook](docs/soc/README.md) · [CloudTrail decision](docs/adr/ADR-016-cloudtrail-management-events.md) [Recovery](docs/runbooks/README.md) · [Decisions](docs/adr/ADR-011-terraform-first-scope.md)

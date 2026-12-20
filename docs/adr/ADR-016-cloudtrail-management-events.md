@@ -1,0 +1,13 @@
+# ADR-016 — CloudTrail management events
+
+**Status** Accepted for offline implementation, 2026-12-20. Amends ADR-011 and ADR-015 for CloudTrail only. GuardDuty remains excluded.
+
+**Context** ADR-011 excluded CloudTrail to keep the lab narrow. That left a gap: Flow Logs and CloudWatch metrics show network and service behavior, but not who changed a security group, attached an IAM policy, read a secret or modified a bucket policy. Without that record, incident triage stops at "attribution unknown". The first copy of management events delivered to S3 is free, so the gap can be closed without breaking the zero out-of-pocket rule.
+
+**Decision** The DEV root creates one CloudTrail trail for management events. It is homed in eu-west-3, is multi-Region and includes global service events, so IAM changes are recorded. Log file validation is enabled. Log files go to a dedicated bucket in the same Region with SSE-S3, BucketOwnerEnforced, versioning, all public access blocks, a TLS-only deny and a write grant limited to this trail's ARN and the account's `AWSLogs/` prefix. DEV creates and destroys the trail with the rest of the stack. STAGING and PROD do not create a trail, because they share the account and a second trail recording the same management events is charged.
+
+**Alternatives** CloudTrail Event history gives 90 days of management events at no charge, but it cannot be retained past 90 days, exported with integrity digests, or kept after the operator leaves the console. A single-Region trail matches the original request more literally but misses IAM events, which AWS delivers only to multi-Region trails or to trails in us-east-1. A bootstrap-owned trail would outlive DEV and keep storing logs after teardown. KMS encryption, CloudWatch Logs delivery, SNS notifications, data events and Insights were rejected on cost.
+
+**Security and operations** The trail adds actor attribution for control-plane actions and supports SOC triage of IAM, security group, S3 policy and Secrets Manager events. Data-plane reads such as S3 GetObject are not recorded. Digest files let the operator detect modified or deleted log files with `aws cloudtrail validate-logs`. DEV bucket teardown removes the logs, so evidence must be exported before teardown. Any existing trail in the account, including an organization trail, must be found before deployment because it changes the cost assumption.
+
+**Cost** The first copy of management events is free of CloudTrail charges. S3 storage and PUT requests for a day of events are a small fraction of a dollar. If the account already has a trail recording management events, this trail is a paid second copy: stop and reprice, or disable it with `enable_audit_trail = false`.
