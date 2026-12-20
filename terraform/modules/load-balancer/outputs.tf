@@ -17,3 +17,13 @@ output "target_group_arn" {
   description = "Target group ARN for live health checks."
   value       = aws_lb_target_group.app.arn
 }
+
+output "deletion_protection" {
+  description = "Whether ALB deletion protection is enabled."
+  value       = aws_lb.public.enable_deletion_protection
+}
+
+output "security_group_ids" {
+  description = "Security groups attached to the ALB."
+  value       = aws_lb.public.security_groups
+}

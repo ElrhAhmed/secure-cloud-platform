@@ -1,4 +1,8 @@
 resource "aws_s3_bucket" "app" {
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the lab budget.
+  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage and transfer for a synthetic fixture.
+  # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail and the controlled S3 tests cover the fixture.
+  # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications in this workload.
   bucket        = var.bucket_name
   force_destroy = var.disposable
   tags          = { Name = var.bucket_name }
@@ -33,6 +37,26 @@ resource "aws_s3_bucket_versioning" "app" {
   versioning_configuration {
     status = "Enabled"
   }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "app" {
+  bucket = aws_s3_bucket.app.id
+
+  rule {
+    id     = "expire-old-versions-and-uploads"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.app]
 }
 
 resource "aws_s3_bucket_policy" "app" {

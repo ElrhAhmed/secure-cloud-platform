@@ -14,7 +14,26 @@ resource "aws_db_parameter_group" "postgres" {
   }
 }
 
+locals {
+  # RDS creates these groups itself when they are missing, outside Terraform state and with
+  # unlimited retention. Declaring them keeps retention bounded and removes them at teardown.
+  log_exports = toset(["postgresql", "upgrade"])
+}
+
+resource "aws_cloudwatch_log_group" "exports" {
+  for_each = local.log_exports
+
+  # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the lab budget.
+  # checkov:skip=CKV_AWS_338:Retention follows the environment profile (DEV 3 days); one year is not needed for disposable data.
+  name              = "/aws/rds/instance/${var.name}/${each.key}"
+  retention_in_days = var.log_retention_days
+}
+
 resource "aws_db_instance" "postgres" {
+  # checkov:skip=CKV_AWS_157:Multi-AZ is a profile input. PROD sets it to true; DEV and STAGING run Single-AZ to stay within the lab budget.
+  # checkov:skip=CKV_AWS_353:Performance Insights adds cost and is not required for the synthetic workload.
+  # checkov:skip=CKV_AWS_118:Enhanced Monitoring adds an IAM role and CloudWatch Logs ingestion; basic RDS metrics and alarms are used instead.
+  # checkov:skip=CKV_AWS_293:Deletion protection is a profile input. STAGING and PROD pass true, enforced by validation and tests; disposable DEV passes false.
   identifier                  = var.name
   engine                      = "postgres"
   engine_version              = var.engine_version
@@ -26,6 +45,9 @@ resource "aws_db_instance" "postgres" {
   username                    = "atlasadmin"
   port                        = 5432
   manage_master_user_password = true
+
+  iam_database_authentication_enabled = true
+  enabled_cloudwatch_logs_exports     = sort(tolist(local.log_exports))
 
   db_subnet_group_name   = aws_db_subnet_group.data.name
   parameter_group_name   = aws_db_parameter_group.postgres.name
@@ -41,4 +63,6 @@ resource "aws_db_instance" "postgres" {
   skip_final_snapshot        = var.disposable
   final_snapshot_identifier  = var.disposable ? null : "${var.name}-final"
   tags                       = { Name = var.name }
+
+  depends_on = [aws_cloudwatch_log_group.exports]
 }

@@ -29,6 +29,7 @@ locals {
 }
 
 resource "aws_vpc" "platform" {
+  # checkov:skip=CKV2_AWS_11:False positive. The Flow Log is declared in the monitoring module and asserted by the platform tests.
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true

@@ -123,7 +123,9 @@ run "private_ec2" {
       alltrue([for instance in aws_instance.app :
         !instance.associate_public_ip_address &&
         one(instance.metadata_options).http_tokens == "required" &&
-        one(instance.root_block_device).encrypted
+        one(instance.root_block_device).encrypted &&
+        instance.monitoring &&
+        instance.ebs_optimized
       ])
     )
     error_message = "Both application hosts require private networking, IMDSv2 and encrypted EBS."
@@ -147,6 +149,7 @@ run "private_postgres" {
     backup_retention_days = 1
     deletion_protection   = false
     disposable            = true
+    log_retention_days    = 3
   }
 
   assert {
@@ -159,6 +162,18 @@ run "private_postgres" {
       contains([for parameter in aws_db_parameter_group.postgres.parameter : "${parameter.name}=${parameter.value}"], "rds.force_ssl=1")
     )
     error_message = "DEV Postgres requires private encrypted storage, managed credentials, TLS and disposable lifecycle."
+  }
+
+  assert {
+    condition = (
+      aws_db_instance.postgres.iam_database_authentication_enabled &&
+      toset(aws_db_instance.postgres.enabled_cloudwatch_logs_exports) == toset(["postgresql", "upgrade"]) &&
+      toset([for group in aws_cloudwatch_log_group.exports : group.name]) == toset([
+        "/aws/rds/instance/atlasdesk-dev/postgresql", "/aws/rds/instance/atlasdesk-dev/upgrade"
+      ]) &&
+      alltrue([for group in aws_cloudwatch_log_group.exports : group.retention_in_days == 3])
+    )
+    error_message = "PostgreSQL logs must export to Terraform-managed groups with bounded retention, and IAM authentication must be available."
   }
 }
 
@@ -182,7 +197,10 @@ run "private_object_storage" {
       aws_s3_bucket_public_access_block.app.block_public_policy &&
       aws_s3_bucket_public_access_block.app.restrict_public_buckets &&
       one(aws_s3_bucket_ownership_controls.app.rule).object_ownership == "BucketOwnerEnforced" &&
-      one(one(aws_s3_bucket_server_side_encryption_configuration.app.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
+      one(one(aws_s3_bucket_server_side_encryption_configuration.app.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256" &&
+      one(aws_s3_bucket_versioning.app.versioning_configuration).status == "Enabled" &&
+      one(aws_s3_bucket_lifecycle_configuration.app.rule).status == "Enabled" &&
+      one(one(aws_s3_bucket_lifecycle_configuration.app.rule).abort_incomplete_multipart_upload).days_after_initiation == 7
     )
     error_message = "Persistent S3 storage must be private, encrypted, ACL-free and protected from automatic purge."
   }
@@ -320,6 +338,7 @@ run "protected_persistent_postgres" {
     backup_retention_days = 14
     deletion_protection   = true
     disposable            = false
+    log_retention_days    = 30
   }
 
   assert {

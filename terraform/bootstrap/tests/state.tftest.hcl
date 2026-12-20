@@ -19,4 +19,16 @@ run "protected_state" {
     )
     error_message = "The state bucket must retain versions and block public access and ACLs."
   }
+
+  assert {
+    condition = (
+      one(one(aws_s3_bucket_server_side_encryption_configuration.state.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256" &&
+      one(aws_s3_bucket_lifecycle_configuration.state.rule).status == "Enabled" &&
+      one(one(aws_s3_bucket_lifecycle_configuration.state.rule).noncurrent_version_expiration).noncurrent_days >= 90 &&
+      one(one(aws_s3_bucket_lifecycle_configuration.state.rule).noncurrent_version_expiration).newer_noncurrent_versions >= 10 &&
+      length(one(aws_s3_bucket_lifecycle_configuration.state.rule).transition) == 0 &&
+      one(one(aws_s3_bucket_lifecycle_configuration.state.rule).expiration).expired_object_delete_marker
+    )
+    error_message = "State lifecycle may only expire old noncurrent versions. Current state must never expire."
+  }
 }

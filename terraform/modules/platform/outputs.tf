@@ -17,3 +17,20 @@ output "inventory" {
     flow_log_id      = module.monitoring.flow_log_id
   }
 }
+
+output "controls" {
+  description = "Non-secret security settings for review and tests."
+  value = {
+    database_deletion_protection      = module.database.deletion_protection
+    database_multi_az                 = module.database.multi_az
+    load_balancer_deletion_protection = module.load_balancer.deletion_protection
+    flow_log_covers_vpc               = module.monitoring.flow_log_vpc_id == module.network.vpc_id
+    flow_log_traffic_type             = module.monitoring.flow_log_traffic_type
+    unattached_security_groups = sort(setsubtract(values(module.security_groups.ids), concat(
+      tolist(module.load_balancer.security_group_ids),
+      module.compute.security_group_ids,
+      tolist(module.database.security_group_ids),
+      module.network.endpoint_security_group_ids,
+    )))
+  }
+}

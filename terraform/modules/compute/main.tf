@@ -11,7 +11,8 @@ resource "aws_instance" "app" {
   associate_public_ip_address = false
   iam_instance_profile        = var.instance_profile
   vpc_security_group_ids      = [var.security_group_id]
-  monitoring                  = false
+  monitoring                  = true
+  ebs_optimized               = true
 
   user_data_base64 = base64gzip(templatefile("${local.application_dir}/bootstrap.sh.tftpl", {
     server     = filebase64("${local.application_dir}/server.py")

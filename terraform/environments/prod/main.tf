@@ -9,6 +9,7 @@ module "platform" {
   db_instance_class     = "db.t4g.medium"
   db_multi_az           = true
   backup_retention_days = 14
+  deletion_protection   = true
   log_retention_days    = 30
 
   connectivity_mode  = var.connectivity_mode
