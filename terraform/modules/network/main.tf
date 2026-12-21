@@ -85,8 +85,7 @@ resource "aws_route" "public" {
   gateway_id             = aws_internet_gateway.public.id
 }
 
-# NAT mode: one gateway per Availability Zone. Each app subnet routes through the gateway
-# in its own zone, so losing one zone does not cut outbound access for the other.
+# One NAT gateway per zone, so an AZ outage cannot cut outbound access for the other zone.
 resource "aws_eip" "nat" {
   for_each = var.connectivity_mode == "nat" ? local.app_subnets : {}
 

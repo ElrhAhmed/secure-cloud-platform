@@ -67,7 +67,7 @@ resource "aws_vpc_security_group_egress_rule" "nat_https" {
   count = var.connectivity_mode == "nat" ? 1 : 0
 
   security_group_id = aws_security_group.tier["app"].id
-  description       = "HTTPS through the approved NAT gateway"
+  description       = "Outbound HTTPS through the NAT gateways"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
   from_port         = 443

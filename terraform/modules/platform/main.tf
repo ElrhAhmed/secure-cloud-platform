@@ -99,7 +99,7 @@ module "compute" {
     diagnostic_secret_arn = local.diagnostic_secret_arn
   }
 
-  # Cloud-init can run as soon as an instance starts.
+  # Routes and security groups must exist before cloud-init runs on first boot.
   depends_on = [module.network, module.security_groups]
 }
 
