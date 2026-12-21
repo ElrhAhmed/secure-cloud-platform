@@ -60,7 +60,7 @@ run "isolated_subnets_and_service_routes" {
   }
 }
 
-run "single_nat_fallback" {
+run "zonal_nat_gateways" {
   command = plan
 
   module {
@@ -81,13 +81,13 @@ run "single_nat_fallback" {
 
   assert {
     condition = (
-      length(aws_nat_gateway.app) == 1 &&
-      length(aws_eip.nat) == 1 &&
+      toset(keys(aws_nat_gateway.app)) == toset(["app_a", "app_b"]) &&
+      toset(keys(aws_eip.nat)) == toset(["app_a", "app_b"]) &&
       toset(keys(aws_route.app_nat)) == toset(["app_a", "app_b"]) &&
       length(aws_vpc_endpoint.service) == 0 &&
       aws_vpc_endpoint.s3.vpc_endpoint_type == "Gateway"
     )
-    error_message = "NAT fallback adds only application routes and keeps the S3 gateway."
+    error_message = "NAT mode needs one gateway per zone, app routes only, and the S3 gateway."
   }
 }
 

@@ -85,17 +85,21 @@ resource "aws_route" "public" {
   gateway_id             = aws_internet_gateway.public.id
 }
 
+# NAT mode: one gateway per Availability Zone. Each app subnet routes through the gateway
+# in its own zone, so losing one zone does not cut outbound access for the other.
 resource "aws_eip" "nat" {
-  count  = var.connectivity_mode == "nat" ? 1 : 0
+  for_each = var.connectivity_mode == "nat" ? local.app_subnets : {}
+
   domain = "vpc"
-  tags   = { Name = "${var.name}-nat" }
+  tags   = { Name = "${var.name}-nat-${trimprefix(each.key, "app_")}" }
 }
 
 resource "aws_nat_gateway" "app" {
-  count         = var.connectivity_mode == "nat" ? 1 : 0
-  allocation_id = aws_eip.nat[0].id
-  subnet_id     = aws_subnet.tier["public_a"].id
-  tags          = { Name = var.name }
+  for_each = var.connectivity_mode == "nat" ? local.app_subnets : {}
+
+  allocation_id = aws_eip.nat[each.key].id
+  subnet_id     = aws_subnet.tier["public_${trimprefix(each.key, "app_")}"].id
+  tags          = { Name = "${var.name}-${trimprefix(each.key, "app_")}" }
 
   depends_on = [aws_internet_gateway.public]
 }
@@ -105,7 +109,7 @@ resource "aws_route" "app_nat" {
 
   route_table_id         = aws_route_table.tier[each.key].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.app[0].id
+  nat_gateway_id         = aws_nat_gateway.app[each.key].id
 }
 
 resource "aws_vpc_endpoint" "s3" {
