@@ -22,7 +22,7 @@ flowchart TB
         subgraph AZB["Availability Zone B"]
             PubB["Public subnet<br/>ALB node · NAT gateway"]
             AppB["App subnet<br/>EC2 app_b"]
-            DataB["Data subnet<br/>(standby in PROD)"]
+            DataB["Data subnet<br/>(Multi-AZ standby)"]
         end
         S3E["S3 gateway endpoint"]
     end
@@ -52,7 +52,7 @@ flowchart TB
 |---|---|
 | Network | Three subnet tiers per AZ. Security groups reference each other, not IP ranges, so traffic must pass through every tier in order. The data tier has no route out of the VPC. |
 | Compute | No public IPs, no SSH and no key pairs. Admin access is through SSM Session Manager only. IMDSv2 is enforced, and the web process is blocked from the metadata service by systemd. |
-| Identity | The EC2 role can read exactly one S3 object, use Session Manager and, in DEV only, read the database secret for the diagnostic. Everything else, including listing the bucket, is denied. |
+| Identity | The EC2 role can read exactly one S3 object, use Session Manager and read the database secret. Everything else, including listing the bucket, is denied. |
 | Secrets | RDS generates the master password and stores it in Secrets Manager. Terraform never sees it, and it never appears in state or code. |
 | Database | Private, encrypted at rest, `rds.force_ssl` on, IAM authentication enabled, logs exported to CloudWatch. |
 | Storage | All buckets block public access, disable ACLs, deny non-TLS requests and use encryption with versioning. |
@@ -63,7 +63,7 @@ flowchart TB
 
 ## Evidence
 
-Each screenshot below was taken from the deployed DEV environment. Account identifiers are redacted.
+Each screenshot below was taken from the deployed platform. Account identifiers are redacted.
 
 | | |
 |---|---|
@@ -82,9 +82,10 @@ Each screenshot below was taken from the deployed DEV environment. Account ident
 ├── scripts/              Offline validation used locally and in CI
 └── terraform/
     ├── bootstrap/        S3 bucket for remote state (applied once, local state)
-    ├── environments/     dev, staging and prod roots, each with native tests
+    ├── main.tf           Root configuration composing the modules
+    ├── variables.tf      Sizing, network range, connectivity mode, deletion protection
+    ├── tests/            Native Terraform tests with a mocked AWS provider
     └── modules/
-        ├── platform/     Composes the modules below into one environment
         ├── network/      VPC, subnets, routes, NAT gateways, VPC endpoints
         ├── security-groups/
         ├── load-balancer/
@@ -96,15 +97,7 @@ Each screenshot below was taken from the deployed DEV environment. Account ident
         └── audit/
 ```
 
-All three environments call the same `platform` module with different settings:
-
-| | DEV | STAGING | PROD |
-|---|---|---|---|
-| VPC | `10.10.0.0/16` | `10.20.0.0/16` | `10.30.0.0/16` |
-| EC2 | 2 × `t3.micro` | 2 × `t3.small` | 2 × `t3.medium` |
-| RDS | `db.t4g.micro`, Single-AZ, 1-day backups | `db.t4g.small`, Single-AZ, 7-day backups | `db.t4g.medium`, Multi-AZ, 14-day backups |
-| Log retention | 3 days | 7 days | 30 days |
-| Deletion protection | Off | On (enforced by validation) | On (enforced by validation) |
+The root is parameterized. The defaults deploy a small, fully destroyable stack. Setting `deletion_protection = true`, `db_multi_az = true` and larger instance sizes turns it into a production profile, and a second environment is a separate state key with its own variables file.
 
 ## Deploy
 
@@ -119,14 +112,14 @@ terraform -chdir=terraform/bootstrap init
 terraform -chdir=terraform/bootstrap apply
 bucket="$(terraform -chdir=terraform/bootstrap output -raw state_bucket_name)"
 
-# 2. DEV environment
-cd terraform/environments/dev
+# 2. Platform
+cd terraform
 curl -fsS https://truststore.pki.rds.amazonaws.com/eu-west-3/eu-west-3-bundle.pem -o rds-ca.pem
-export TF_VAR_rds_ca_bundle="$(cat rds-ca.pem)" TF_VAR_connectivity_mode=nat
-printf 'bucket = "%s"\nallowed_account_ids = ["%s"]\n' "$bucket" "$TF_VAR_expected_account_id" > backend.s3.tfbackend
+export TF_VAR_rds_ca_bundle="$(cat rds-ca.pem)"
+printf 'bucket = "%s"\nregion = "eu-west-3"\nallowed_account_ids = ["%s"]\n' "$bucket" "$TF_VAR_expected_account_id" > backend.s3.tfbackend
 terraform init -backend-config=backend.s3.tfbackend
-terraform plan -out=dev.tfplan
-terraform apply dev.tfplan
+terraform plan -out=platform.tfplan
+terraform apply platform.tfplan
 terraform output -json inventory
 ```
 
@@ -140,19 +133,19 @@ sudo /opt/atlasdesk/diagnose.py s3         # allowed: read the one permitted obj
 sudo /opt/atlasdesk/diagnose.py s3-deny    # denied: list the bucket
 ```
 
-Tear down with `terraform destroy` in `environments/dev`. The state bucket is protected by `prevent_destroy` and is removed separately.
+Tear down with `terraform destroy` in `terraform/`. The state bucket is protected by `prevent_destroy` and is removed separately.
 
 ## Testing and CI
 
 Every pull request runs three jobs in GitHub Actions without AWS credentials:
 
 - **Repository checks:** `terraform fmt`, shell and Python syntax, application unit tests, and a scan for secrets and state files.
-- **Terraform:** `init`, `validate` and native `terraform test` for each root, against a mocked AWS provider. The DEV suite checks subnet isolation, routing per connectivity mode, IAM scope, encryption, the user-data size limit and cross-module wiring.
+- **Terraform:** `init`, `validate` and native `terraform test` for the platform and the state bucket, against a mocked AWS provider. The suite checks subnet isolation, routing per connectivity mode, IAM scope, encryption, the user-data size limit and cross-module wiring.
 - **Checkov:** static security scan with zero failed checks. Each accepted exception is justified inline next to the resource.
 
 ```bash
 scripts/check-repository.sh
-scripts/terraform-offline.sh dev
+scripts/terraform-offline.sh platform
 ```
 
 ## Design decisions
@@ -160,4 +153,4 @@ scripts/terraform-offline.sh dev
 - **One NAT gateway per AZ.** A shared NAT gateway would make AZ A a single point of failure for outbound traffic and add cross-AZ charges. Setting `connectivity_mode = "endpoints"` replaces the NAT gateways with interface endpoints for SSM and Secrets Manager, for workloads that need no Internet access.
 - **Managed database credentials.** `manage_master_user_password` keeps the password out of Terraform entirely and lets RDS rotate it.
 - **SSE-S3 instead of KMS customer-managed keys, and no WAF.** Both are standard hardening steps for production. They were left out to keep the lab inexpensive, and Checkov records each exception inline.
-- **Single-AZ RDS in DEV.** PROD enables Multi-AZ. DEV keeps deletion protection off so the environment can be destroyed in one step.
+- **Destroyable by default.** RDS runs Single-AZ and deletion protection is off, so the whole stack is created and removed in one step. Both are single variables to change for a long-lived deployment.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="${1:?Pass bootstrap, dev, staging or prod}"
+root="${1:?Pass bootstrap or platform}"
 case "$root" in
   bootstrap) directory=terraform/bootstrap ;;
-  dev|staging|prod) directory="terraform/environments/$root" ;;
+  platform) directory=terraform ;;
   *) exit 2 ;;
 esac
 

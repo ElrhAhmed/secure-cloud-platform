@@ -8,9 +8,9 @@ terraform {
     }
   }
 
+  # Bucket and region come from backend.s3.tfbackend, created from the example file.
   backend "s3" {
-    key          = "prod/terraform.tfstate"
-    region       = "eu-west-3"
+    key          = "atlasdesk/terraform.tfstate"
     encrypt      = true
     use_lockfile = true
   }

@@ -4,48 +4,45 @@ data "aws_ssm_parameter" "al2023" {
 }
 
 locals {
-  name                  = "atlasdesk-${var.environment}"
-  app_port              = 8080
-  disposable            = var.environment == "dev"
-  diagnostic_secret_arn = local.disposable ? module.database.master_secret_arn : null
-  ami_id                = var.ami_id == null ? nonsensitive(data.aws_ssm_parameter.al2023[0].value) : var.ami_id
+  app_port      = 8080
+  force_destroy = !var.deletion_protection
+  ami_id        = var.ami_id == null ? nonsensitive(data.aws_ssm_parameter.al2023[0].value) : var.ami_id
 }
 
 module "storage" {
-  source = "../storage"
+  source = "./modules/storage"
 
-  bucket_name = "${local.name}-assets-${var.account_id}-${var.region}"
-  disposable  = local.disposable
+  bucket_name   = "${var.name}-assets-${var.expected_account_id}-${var.region}"
+  force_destroy = local.force_destroy
 }
 
 module "audit" {
-  source = "../audit"
+  source = "./modules/audit"
   count  = var.enable_audit_trail ? 1 : 0
 
-  name       = local.name
-  account_id = var.account_id
-  region     = var.region
-  disposable = local.disposable
+  name          = var.name
+  account_id    = var.expected_account_id
+  region        = var.region
+  force_destroy = local.force_destroy
 }
 
 module "network" {
-  source = "../network"
+  source = "./modules/network"
 
-  name                        = local.name
+  name                        = var.name
   region                      = var.region
   vpc_cidr                    = var.vpc_cidr
   availability_zones          = var.availability_zones
   connectivity_mode           = var.connectivity_mode
   endpoint_security_group_ids = module.security_groups.endpoint_ids
-  enable_secret_endpoint      = local.disposable
   sample_object_arn           = module.storage.sample_arn
   app_bucket_arn              = module.storage.bucket_arn
 }
 
 module "security_groups" {
-  source = "../security-groups"
+  source = "./modules/security-groups"
 
-  name              = local.name
+  name              = var.name
   vpc_id            = module.network.vpc_id
   app_port          = local.app_port
   connectivity_mode = var.connectivity_mode
@@ -54,9 +51,9 @@ module "security_groups" {
 }
 
 module "database" {
-  source = "../database"
+  source = "./modules/database"
 
-  name                  = local.name
+  name                  = var.name
   subnet_ids            = module.network.data_subnet_ids
   security_group_id     = module.security_groups.ids["database"]
   instance_class        = var.db_instance_class
@@ -64,26 +61,24 @@ module "database" {
   multi_az              = var.db_multi_az
   backup_retention_days = var.backup_retention_days
   deletion_protection   = var.deletion_protection
-  disposable            = local.disposable
   log_retention_days    = var.log_retention_days
 }
 
 module "iam" {
-  source = "../iam"
+  source = "./modules/iam"
 
-  name                  = local.name
-  account_id            = var.account_id
+  name                  = var.name
+  account_id            = var.expected_account_id
   region                = var.region
   sample_arn            = module.storage.sample_arn
-  diagnostic_secret_arn = local.diagnostic_secret_arn
+  diagnostic_secret_arn = module.database.master_secret_arn
   flow_log_group_arn    = module.monitoring.log_group_arn
 }
 
 module "compute" {
-  source = "../compute"
+  source = "./modules/compute"
 
-  name              = local.name
-  environment       = var.environment
+  name              = var.name
   subnet_ids        = module.network.app_subnet_ids
   security_group_id = module.security_groups.ids["app"]
   instance_profile  = module.iam.instance_profile
@@ -96,7 +91,7 @@ module "compute" {
     bucket                = module.storage.bucket
     key                   = module.storage.sample_key
     db_hostname           = module.database.hostname
-    diagnostic_secret_arn = local.diagnostic_secret_arn
+    diagnostic_secret_arn = module.database.master_secret_arn
   }
 
   # Routes and security groups must exist before cloud-init runs on first boot.
@@ -104,9 +99,9 @@ module "compute" {
 }
 
 module "load_balancer" {
-  source = "../load-balancer"
+  source = "./modules/load-balancer"
 
-  name                = local.name
+  name                = var.name
   vpc_id              = module.network.vpc_id
   subnet_ids          = values(module.network.public_subnet_ids)
   security_group_id   = module.security_groups.ids["alb"]
@@ -119,10 +114,9 @@ module "load_balancer" {
 }
 
 module "monitoring" {
-  source = "../monitoring"
+  source = "./modules/monitoring"
 
-  name              = local.name
-  environment       = var.environment
+  name              = var.name
   retention_days    = var.log_retention_days
   vpc_id            = module.network.vpc_id
   flow_role_arn     = module.iam.flow_role_arn

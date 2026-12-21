@@ -86,7 +86,7 @@ variables {
   rds_ca_bundle = "-----BEGIN CERTIFICATE-----\nMOCK\n-----END CERTIFICATE-----"
 }
 
-run "endpoint_profile" {
+run "default_profile" {
   command = plan
 
   assert {
@@ -97,16 +97,17 @@ run "endpoint_profile" {
       length(output.inventory.data_subnets) == 2 &&
       length(output.inventory.instances) == 2
     )
-    error_message = "The platform needs its own CIDR, two subnets per tier and one instance per app subnet."
+    error_message = "The platform needs two subnets per tier and one instance per app subnet."
   }
 
   assert {
     condition = (
-      output.controls.database_deletion_protection == false &&
-      output.controls.load_balancer_deletion_protection == false &&
-      output.controls.database_multi_az == false
+      length(module.network.nat_gateway_ids) == 2 &&
+      !output.controls.database_deletion_protection &&
+      !output.controls.load_balancer_deletion_protection &&
+      !output.controls.database_multi_az
     )
-    error_message = "DEV must keep its reviewed deletion protection and Multi-AZ profile."
+    error_message = "Defaults are NAT mode with one gateway per AZ, no deletion protection and Single-AZ RDS."
   }
 
   assert {
@@ -115,7 +116,7 @@ run "endpoint_profile" {
       output.controls.audit_trail_multi_region &&
       output.controls.audit_log_file_validation
     )
-    error_message = "DEV owns the account's multi-Region management-events trail with log file validation."
+    error_message = "The platform creates a multi-Region management-events trail with log file validation."
   }
 }
 
@@ -132,17 +133,35 @@ run "public_ami_parameter" {
   }
 }
 
-run "nat_and_https_profile" {
+run "endpoints_and_https_profile" {
   command = plan
 
   variables {
-    connectivity_mode = "nat"
+    connectivity_mode = "endpoints"
     certificate_arn   = "arn:aws:acm:eu-west-3:000000000000:certificate/00000000-0000-0000-0000-000000000000"
   }
 
   assert {
-    condition     = length(output.inventory.instances) == 2
-    error_message = "Alternate connectivity and HTTPS must retain both private targets."
+    condition     = length(module.network.nat_gateway_ids) == 0 && length(output.inventory.instances) == 2
+    error_message = "Endpoints mode removes the NAT gateways and keeps both private targets."
+  }
+}
+
+run "protected_profile" {
+  command = plan
+
+  variables {
+    deletion_protection = true
+    db_multi_az         = true
+  }
+
+  assert {
+    condition = (
+      output.controls.database_deletion_protection &&
+      output.controls.load_balancer_deletion_protection &&
+      output.controls.database_multi_az
+    )
+    error_message = "Deletion protection and Multi-AZ must reach the database and the ALB."
   }
 }
 

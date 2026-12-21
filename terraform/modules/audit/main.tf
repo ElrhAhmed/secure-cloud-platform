@@ -14,7 +14,7 @@ resource "aws_s3_bucket" "trail" {
   # checkov:skip=CKV_AWS_18:Server access logging of the audit bucket would need a further log bucket.
   # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications on the audit bucket.
   bucket        = local.bucket_name
-  force_destroy = var.disposable
+  force_destroy = var.force_destroy
   tags          = { Name = local.bucket_name }
 
   lifecycle {

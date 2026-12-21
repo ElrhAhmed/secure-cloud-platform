@@ -4,7 +4,7 @@ resource "aws_s3_bucket" "app" {
   # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail and the controlled S3 tests cover the fixture.
   # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications in this workload.
   bucket        = var.bucket_name
-  force_destroy = var.disposable
+  force_destroy = var.force_destroy
   tags          = { Name = var.bucket_name }
 }
 

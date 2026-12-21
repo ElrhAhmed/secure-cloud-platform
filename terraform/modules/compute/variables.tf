@@ -52,8 +52,4 @@ variable "app_config" {
   nullable    = false
 }
 
-variable "environment" {
-  description = "Environment tag for the EC2 root EBS volumes."
-  type        = string
-  nullable    = false
-}
+

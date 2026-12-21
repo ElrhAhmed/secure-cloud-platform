@@ -46,12 +46,6 @@ variable "deletion_protection" {
   nullable    = false
 }
 
-variable "disposable" {
-  description = "Whether DEV data may be purged during teardown."
-  type        = bool
-  nullable    = false
-}
-
 variable "log_retention_days" {
   description = "CloudWatch retention for the exported PostgreSQL and upgrade logs."
   type        = number

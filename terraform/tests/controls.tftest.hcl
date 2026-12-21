@@ -14,17 +14,16 @@ run "isolated_subnets_and_service_routes" {
   command = plan
 
   module {
-    source = "../../modules/network"
+    source = "./modules/network"
   }
 
   variables {
-    name                        = "atlasdesk-dev"
+    name                        = "atlasdesk"
     region                      = "eu-west-3"
     vpc_cidr                    = "10.10.0.0/16"
     availability_zones          = null
     connectivity_mode           = "endpoints"
     endpoint_security_group_ids = ["sg-0123456789abcdef0"]
-    enable_secret_endpoint      = true
     sample_object_arn           = "arn:aws:s3:::atlasdesk-test/samples/welcome.txt"
     app_bucket_arn              = "arn:aws:s3:::atlasdesk-test"
   }
@@ -34,7 +33,7 @@ run "isolated_subnets_and_service_routes" {
       public_a = "10.10.1.0/24", public_b = "10.10.2.0/24", app_a = "10.10.11.0/24"
       app_b    = "10.10.12.0/24", data_a = "10.10.21.0/24", data_b = "10.10.22.0/24"
     })
-    error_message = "The six DEV subnet CIDRs must match the tier plan."
+    error_message = "The six subnet CIDRs must match the tier plan."
   }
 
   assert {
@@ -56,7 +55,7 @@ run "isolated_subnets_and_service_routes" {
       toset(keys(aws_vpc_endpoint.service)) == toset(["ssm", "ssmmessages", "secretsmanager"]) &&
       alltrue([for endpoint in aws_vpc_endpoint.service : endpoint.private_dns_enabled])
     )
-    error_message = "DEV requires gateway S3 and private DNS for the three service endpoints."
+    error_message = "Endpoints mode requires gateway S3 and private DNS for the three service endpoints."
   }
 }
 
@@ -64,17 +63,16 @@ run "zonal_nat_gateways" {
   command = plan
 
   module {
-    source = "../../modules/network"
+    source = "./modules/network"
   }
 
   variables {
-    name                        = "atlasdesk-dev"
+    name                        = "atlasdesk"
     region                      = "eu-west-3"
     vpc_cidr                    = "10.10.0.0/16"
     availability_zones          = ["eu-west-3a", "eu-west-3b"]
     connectivity_mode           = "nat"
     endpoint_security_group_ids = []
-    enable_secret_endpoint      = true
     sample_object_arn           = "arn:aws:s3:::atlasdesk-test/samples/welcome.txt"
     app_bucket_arn              = "arn:aws:s3:::atlasdesk-test"
   }
@@ -95,12 +93,11 @@ run "private_ec2" {
   command = plan
 
   module {
-    source = "../../modules/compute"
+    source = "./modules/compute"
   }
 
   variables {
-    name              = "atlasdesk-dev"
-    environment       = "dev"
+    name              = "atlasdesk"
     subnet_ids        = { app_a = "subnet-0123456789abcdef0", app_b = "subnet-0123456789abcdef1" }
     security_group_id = "sg-0123456789abcdef0"
     instance_profile  = "atlasdesk-test"
@@ -136,12 +133,11 @@ run "oversized_user_data_rejected" {
   command = plan
 
   module {
-    source = "../../modules/compute"
+    source = "./modules/compute"
   }
 
   variables {
-    name              = "atlasdesk-dev"
-    environment       = "dev"
+    name              = "atlasdesk"
     subnet_ids        = { app_a = "subnet-0123456789abcdef0" }
     security_group_id = "sg-0123456789abcdef0"
     instance_profile  = "atlasdesk-test"
@@ -166,11 +162,11 @@ run "private_postgres" {
   command = plan
 
   module {
-    source = "../../modules/database"
+    source = "./modules/database"
   }
 
   variables {
-    name                  = "atlasdesk-dev"
+    name                  = "atlasdesk"
     engine_version        = "16"
     instance_class        = "db.t4g.micro"
     subnet_ids            = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
@@ -178,7 +174,6 @@ run "private_postgres" {
     multi_az              = false
     backup_retention_days = 1
     deletion_protection   = false
-    disposable            = true
     log_retention_days    = 3
   }
 
@@ -191,7 +186,7 @@ run "private_postgres" {
       aws_db_instance.postgres.skip_final_snapshot &&
       contains([for parameter in aws_db_parameter_group.postgres.parameter : "${parameter.name}=${parameter.value}"], "rds.force_ssl=1")
     )
-    error_message = "DEV Postgres requires private encrypted storage, managed credentials, TLS and disposable lifecycle."
+    error_message = "Postgres requires private encrypted storage, managed credentials, TLS and a one-step teardown when unprotected."
   }
 
   assert {
@@ -199,7 +194,7 @@ run "private_postgres" {
       aws_db_instance.postgres.iam_database_authentication_enabled &&
       toset(aws_db_instance.postgres.enabled_cloudwatch_logs_exports) == toset(["postgresql", "upgrade"]) &&
       toset([for group in aws_cloudwatch_log_group.exports : group.name]) == toset([
-        "/aws/rds/instance/atlasdesk-dev/postgresql", "/aws/rds/instance/atlasdesk-dev/upgrade"
+        "/aws/rds/instance/atlasdesk/postgresql", "/aws/rds/instance/atlasdesk/upgrade"
       ]) &&
       alltrue([for group in aws_cloudwatch_log_group.exports : group.retention_in_days == 3])
     )
@@ -211,12 +206,12 @@ run "private_object_storage" {
   command = plan
 
   module {
-    source = "../../modules/storage"
+    source = "./modules/storage"
   }
 
   variables {
-    bucket_name = "atlasdesk-test"
-    disposable  = false
+    bucket_name   = "atlasdesk-test"
+    force_destroy = false
   }
 
   assert {
@@ -232,24 +227,24 @@ run "private_object_storage" {
       one(aws_s3_bucket_lifecycle_configuration.app.rule).status == "Enabled" &&
       one(one(aws_s3_bucket_lifecycle_configuration.app.rule).abort_incomplete_multipart_upload).days_after_initiation == 7
     )
-    error_message = "Persistent S3 storage must be private, encrypted, ACL-free and protected from automatic purge."
+    error_message = "S3 storage must be private, encrypted, ACL-free and protected from automatic purge."
   }
 }
 
-run "dev_workload_permissions" {
+run "workload_permissions" {
   command = plan
 
   module {
-    source = "../../modules/iam"
+    source = "./modules/iam"
   }
 
   variables {
-    name                  = "atlasdesk-dev"
+    name                  = "atlasdesk"
     region                = "eu-west-3"
     account_id            = "000000000000"
     sample_arn            = "arn:aws:s3:::atlasdesk-test/samples/welcome.txt"
     diagnostic_secret_arn = "arn:aws:secretsmanager:eu-west-3:000000000000:secret:mock-test-abc123"
-    flow_log_group_arn    = "arn:aws:logs:eu-west-3:000000000000:log-group:/atlasdesk/dev/vpc"
+    flow_log_group_arn    = "arn:aws:logs:eu-west-3:000000000000:log-group:/atlasdesk/vpc-flow-logs"
   }
 
   assert {
@@ -264,24 +259,24 @@ run "dev_workload_permissions" {
         )
       ])
     )
-    error_message = "DEV workload IAM needs exact object read and current secret read only."
+    error_message = "Workload IAM needs exact object read and current secret read only."
   }
 }
 
-run "persistent_workload_permissions" {
+run "workload_permissions_without_secret" {
   command = plan
 
   module {
-    source = "../../modules/iam"
+    source = "./modules/iam"
   }
 
   variables {
-    name                  = "atlasdesk-prod"
+    name                  = "atlasdesk"
     region                = "eu-west-3"
     account_id            = "000000000000"
     sample_arn            = "arn:aws:s3:::atlasdesk-test/samples/welcome.txt"
     diagnostic_secret_arn = null
-    flow_log_group_arn    = "arn:aws:logs:eu-west-3:000000000000:log-group:/atlasdesk/prod/vpc"
+    flow_log_group_arn    = "arn:aws:logs:eu-west-3:000000000000:log-group:/atlasdesk/vpc-flow-logs"
   }
 
   assert {
@@ -289,7 +284,7 @@ run "persistent_workload_permissions" {
       one(one(jsondecode(aws_iam_role_policy.workload.policy).Statement).Action) == "s3:GetObject" &&
       one(one(jsondecode(aws_iam_role_policy.workload.policy).Statement).Resource) == var.sample_arn
     )
-    error_message = "Persistent workloads must have no DB master-secret grant."
+    error_message = "Without a secret ARN the workload role must have no Secrets Manager grant."
   }
 }
 
@@ -297,11 +292,11 @@ run "web_listener_and_targets" {
   command = plan
 
   module {
-    source = "../../modules/load-balancer"
+    source = "./modules/load-balancer"
   }
 
   variables {
-    name                = "atlasdesk-dev"
+    name                = "atlasdesk"
     vpc_id              = "vpc-0123456789abcdef0"
     subnet_ids          = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
     security_group_id   = "sg-0123456789abcdef0"
@@ -326,11 +321,11 @@ run "tier_security_groups" {
   command = plan
 
   module {
-    source = "../../modules/security-groups"
+    source = "./modules/security-groups"
   }
 
   variables {
-    name              = "atlasdesk-dev"
+    name              = "atlasdesk"
     vpc_id            = "vpc-0123456789abcdef0"
     app_port          = 8080
     connectivity_mode = "endpoints"
@@ -351,15 +346,15 @@ run "tier_security_groups" {
   }
 }
 
-run "protected_persistent_postgres" {
+run "protected_postgres" {
   command = plan
 
   module {
-    source = "../../modules/database"
+    source = "./modules/database"
   }
 
   variables {
-    name                  = "atlasdesk-prod"
+    name                  = "atlasdesk"
     engine_version        = "16"
     instance_class        = "db.t4g.medium"
     subnet_ids            = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
@@ -367,7 +362,6 @@ run "protected_persistent_postgres" {
     multi_az              = true
     backup_retention_days = 14
     deletion_protection   = true
-    disposable            = false
     log_retention_days    = 30
   }
 
@@ -380,9 +374,9 @@ run "protected_persistent_postgres" {
       aws_db_instance.postgres.deletion_protection &&
       aws_db_instance.postgres.backup_retention_period == 14 &&
       !aws_db_instance.postgres.skip_final_snapshot &&
-      aws_db_instance.postgres.final_snapshot_identifier == "atlasdesk-prod-final"
+      aws_db_instance.postgres.final_snapshot_identifier == "atlasdesk-final"
     )
-    error_message = "The persistent Multi-AZ profile must retain deletion protection and backups."
+    error_message = "With deletion protection on, Multi-AZ Postgres must keep backups and a final snapshot."
   }
 }
 
@@ -390,14 +384,14 @@ run "management_audit_trail" {
   command = plan
 
   module {
-    source = "../../modules/audit"
+    source = "./modules/audit"
   }
 
   variables {
-    name       = "atlasdesk-dev"
-    account_id = "000000000000"
-    region     = "eu-west-3"
-    disposable = true
+    name          = "atlasdesk"
+    account_id    = "000000000000"
+    region        = "eu-west-3"
+    force_destroy = true
   }
 
   assert {
@@ -406,7 +400,7 @@ run "management_audit_trail" {
       aws_cloudtrail.management.include_global_service_events &&
       aws_cloudtrail.management.enable_log_file_validation &&
       aws_cloudtrail.management.enable_logging &&
-      aws_cloudtrail.management.s3_bucket_name == "atlasdesk-dev-trail-000000000000-eu-west-3" &&
+      aws_cloudtrail.management.s3_bucket_name == "atlasdesk-trail-000000000000-eu-west-3" &&
       one(aws_cloudtrail.management.event_selector).include_management_events &&
       one(aws_cloudtrail.management.event_selector).read_write_type == "All" &&
       length(one(aws_cloudtrail.management.event_selector).data_resource) == 0 &&
@@ -440,12 +434,12 @@ run "management_audit_trail" {
       alltrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
         statement.Effect == "Deny" || (
           statement.Principal == { Service = "cloudtrail.amazonaws.com" } &&
-          statement.Condition.StringEquals["aws:SourceArn"] == "arn:aws:cloudtrail:eu-west-3:000000000000:trail/atlasdesk-dev"
+          statement.Condition.StringEquals["aws:SourceArn"] == "arn:aws:cloudtrail:eu-west-3:000000000000:trail/atlasdesk"
         )
       ]) &&
       anytrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
         statement.Action == "s3:PutObject" &&
-        statement.Resource == "arn:aws:s3:::atlasdesk-dev-trail-000000000000-eu-west-3/AWSLogs/000000000000/*" &&
+        statement.Resource == "arn:aws:s3:::atlasdesk-trail-000000000000-eu-west-3/AWSLogs/000000000000/*" &&
         statement.Condition.StringEquals["s3:x-amz-acl"] == "bucket-owner-full-control"
       ])
     )

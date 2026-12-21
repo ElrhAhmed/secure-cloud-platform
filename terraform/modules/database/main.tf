@@ -24,16 +24,16 @@ resource "aws_cloudwatch_log_group" "exports" {
   for_each = local.log_exports
 
   # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the lab budget.
-  # checkov:skip=CKV_AWS_338:Retention follows the environment profile (DEV 3 days); one year is not needed for disposable data.
+  # checkov:skip=CKV_AWS_338:Retention is a root input; one year is not needed for synthetic data.
   name              = "/aws/rds/instance/${var.name}/${each.key}"
   retention_in_days = var.log_retention_days
 }
 
 resource "aws_db_instance" "postgres" {
-  # checkov:skip=CKV_AWS_157:Multi-AZ is a profile input. PROD sets it to true; DEV and STAGING run Single-AZ to stay within the lab budget.
+  # checkov:skip=CKV_AWS_157:Multi-AZ is a root input (db_multi_az), off by default for cost.
   # checkov:skip=CKV_AWS_353:Performance Insights adds cost and is not required for the synthetic workload.
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring adds an IAM role and CloudWatch Logs ingestion; basic RDS metrics and alarms are used instead.
-  # checkov:skip=CKV_AWS_293:Deletion protection is a profile input. STAGING and PROD pass true, enforced by validation and tests; disposable DEV passes false.
+  # checkov:skip=CKV_AWS_293:Deletion protection is a root input, off by default so the demo can be destroyed in one step.
   identifier                  = var.name
   engine                      = "postgres"
   engine_version              = var.engine_version
@@ -59,9 +59,9 @@ resource "aws_db_instance" "postgres" {
   backup_retention_period    = var.backup_retention_days
   copy_tags_to_snapshot      = true
   deletion_protection        = var.deletion_protection
-  delete_automated_backups   = var.disposable
-  skip_final_snapshot        = var.disposable
-  final_snapshot_identifier  = var.disposable ? null : "${var.name}-final"
+  delete_automated_backups   = !var.deletion_protection
+  skip_final_snapshot        = !var.deletion_protection
+  final_snapshot_identifier  = var.deletion_protection ? "${var.name}-final" : null
   tags                       = { Name = var.name }
 
   depends_on = [aws_cloudwatch_log_group.exports]
