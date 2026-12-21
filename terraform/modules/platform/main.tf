@@ -18,6 +18,16 @@ module "storage" {
   disposable  = local.disposable
 }
 
+module "audit" {
+  source = "../audit"
+  count  = var.enable_audit_trail ? 1 : 0
+
+  name       = local.name
+  account_id = var.account_id
+  region     = var.region
+  disposable = local.disposable
+}
+
 module "network" {
   source = "../network"
 
@@ -53,8 +63,9 @@ module "database" {
   engine_version        = var.db_engine_version
   multi_az              = var.db_multi_az
   backup_retention_days = var.backup_retention_days
-  deletion_protection   = !local.disposable
+  deletion_protection   = var.deletion_protection
   disposable            = local.disposable
+  log_retention_days    = var.log_retention_days
 }
 
 module "iam" {
@@ -102,7 +113,7 @@ module "load_balancer" {
   instance_ids        = module.compute.instance_ids
   app_port            = local.app_port
   certificate_arn     = var.certificate_arn
-  deletion_protection = !local.disposable
+  deletion_protection = var.deletion_protection
 
   depends_on = [module.network]
 }

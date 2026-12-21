@@ -17,6 +17,8 @@ i_b="$(jq -r .instances.app_b .env.dev-inventory)"
 targets="$(jq -r .target_group_arn .env.dev-inventory)"
 flow_group="$(jq -r .flow_log_group .env.dev-inventory)"
 flow_id="$(jq -r .flow_log_id .env.dev-inventory)"
+trail="$(jq -r .audit_trail .env.dev-inventory)"
+trail_bucket="$(jq -r .audit_bucket .env.dev-inventory)"
 url="http://$alb"
 ```
 
@@ -36,11 +38,12 @@ For the HTTPS profile set `url` to the existing certificate hostname over HTTPS 
 | AT-10 Authorized S3 | In both SSM shells, run `sudo /opt/atlasdesk/diagnose.py s3`. | Both report pass using their EC2 roles. Check app role, endpoint policy, route and fixture if either fails. Capture status only. |
 | AT-11 Explicit negative S3 test | In both SSM shells, run `sudo /opt/atlasdesk/diagnose.py s3-deny`. Inspect the Terraform IAM role policy or simulate `s3:DeleteObject` for the fixture using IAM Policy Simulator, if permitted. | List request returns AccessDenied. A timeout fails the test. Simulation should yield implicit deny for delete. Capture status or simulation, then close sessions. Do not delete an object as an access test. |
 | AT-12 Anonymous S3 denied | Run `aws s3api head-object --bucket "$bucket" --key "$key" --no-sign-request` from the operator shell after AT-10 passes. | 403 with no data. 200 is public exposure and requires containment. Capture status without raw resource identifiers. |
-| AT-13 At-rest encryption | Run the encryption commands below. | EBS volumes encrypted, RDS StorageEncrypted true, and both S3 buckets use AES256. Unexpected settings require reconciliation with state before reuse. Record encryption flags. |
+| AT-13 At-rest encryption | Run the encryption commands below. | EBS volumes encrypted, RDS StorageEncrypted true, and the state, fixture and trail buckets use AES256. Unexpected settings require reconciliation with state before reuse. Record encryption flags. |
 | AT-14 Metrics and alarms | Generate a few requests to the ALB. Run `aws cloudwatch describe-alarms --alarm-name-prefix atlasdesk-dev-`. Inspect metrics for EC2 CPU, ALB healthy targets/5xx and RDS CPU/connections in the AWS console. | Correct dimensions and alarm settings. Metrics may take several minutes and sparse 5xx is expected. Capture one active metric view and alarm list. |
 | AT-15 Flow Logs and SG behavior | Verify delivery and generate one rejected attempt between the two DEV app nodes as described below. | Flow Logs delivery active, unrelated TCP denied and matching time/ENI/port reject eventually appears. Missing records may indicate aggregation, no traffic or delivery issues. Evidence includes timestamp, port and action. |
 | AT-16 Backup and recovery | Run `aws rds describe-db-instances --db-instance-identifier "$db" --query 'DBInstances[0].[BackupRetentionPeriod,LatestRestorableTime]'`. Follow [runbook](runbooks/README.md) for a separately approved restore proof. | Backup retention is 1 and a restorable timestamp appears after the first backup. Actual recovery requires a recorded restore test with temporary-resource cleanup. |
 | AT-17 Incident triage | Repeat AT-11 or AT-15 with a UTC start time. Use the [SOC playbook](soc/README.md) and [incident template](incidents/README.md). | Document all investigation stages and distinguish observed facts from hypotheses. Close SSM sessions and restore systems changed for availability tests. |
+| AT-19 Management audit trail | Run `aws cloudtrail get-trail-status --name "$trail"` and `aws cloudtrail get-event-selectors --trail-name "$trail"`. After at least one hour, run `aws cloudtrail validate-logs --trail-arn "$(aws cloudtrail describe-trails --trail-name-list "$trail" --query 'trailList[0].TrailARN' --output text)" --start-time "$deploy_start_utc"`. Run `aws s3api get-public-access-block --bucket "$trail_bucket"`. Find the operator's `CreateSecurityGroup` call with `aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=CreateSecurityGroup --max-results 5`. | `IsLogging` true with a recent `LatestDeliveryTime` and no delivery error, management events only, all digest and log files valid, all four public access blocks true and the operator principal shown on the event. Failures point to the bucket policy, an existing trail or delivery delay. Capture redacted status and event fields. |
 | AT-18 Complete teardown | Execute [teardown](TEARDOWN.md) while retaining state backend. | Workload state empty and original inventory verified absent or terminated, including optional test assets. Residual cost check follows Billing refresh. Capture before/after summary and anomalies. |
 
 ## Supporting commands
@@ -59,6 +62,7 @@ aws ec2 describe-volumes --filters "Name=attachment.instance-id,Values=$i_a,$i_b
   --query 'Volumes[].[Encrypted,VolumeType,Size]'
 aws s3api get-bucket-encryption --bucket "$bucket"
 aws s3api get-bucket-encryption --bucket "$ATLAS_STATE_BUCKET"
+aws s3api get-bucket-encryption --bucket "$trail_bucket"
 ```
 
 For a model-based AT-09 test within DEV, use the AWS Reachability Analyzer console only after verifying eligibility and cost. Analyze TCP 5432 from a DEV ALB ENI to the private RDS ENI. Expect an unreachable path and inspect the SG evaluation. The ALB cannot originate arbitrary PostgreSQL test traffic, so this procedure checks the configured network model. Delete the analysis and path afterward. Record this optional check separately from the external connection attempt.

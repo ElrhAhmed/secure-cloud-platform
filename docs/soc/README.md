@@ -8,7 +8,8 @@
 | ALB CloudWatch | Healthy/unhealthy hosts and ALB-generated 5xx | Health and impact. No client-level access logs in this profile. |
 | EC2 and RDS CloudWatch | Basic EC2 CPU, RDS CPU and DB connections | Changes in load or saturation. |
 | EC2 journal | HTTP route categories, node health and bootstrap service status | Host-local and lost with the instance unless preserved. |
-| Git, plan and state versions | Configuration and state changes, approval and drift | Git attribution applies to repository activity. Cloud management API history is outside scope. |
+| CloudTrail management events | API call, principal ARN, source IP or service, time, Region, request parameters, error code | Management events only, delivered to S3 about every 5 minutes. No data-plane reads. Deleted at DEV teardown unless exported. |
+| Git, plan and state versions | Configuration and state changes, approval and drift | Git attribution applies to repository activity. CloudTrail attributes the matching AWS calls. |
 | Controlled tests | S3 signed/unsigned/denied responses, diagnostic status | Evidence of observable behavior during a bounded test window. |
 
 The six built-in metric alarms evaluate five-minute periods, requiring two consecutive breaching periods. Healthy hosts below one treats missing as breaching. Unhealthy hosts at one or more and ALB 5xx at five or more treat missing as non-breaching. EC2/RDS CPU at 80 percent treats missing as missing. Review in CloudWatch. No notification or remediation automation is configured.
@@ -22,7 +23,9 @@ The six built-in metric alarms evaluate five-minute periods, requiring two conse
 | Network rejects | REJECT tuple matches known exercise or suspected new traffic | Associate ENI and tier, review source/destination SG and route table, test permitted paths. |
 | Insecure configuration | Static review flags public storage, open ingress, IMDSv1 or unencrypted storage | Validate reachability and scope from code and inventory. Fix module, review a plan, and recheck. Use synthetic offline examples for exercises. |
 | Availability degradation | Unhealthy host, ALB 5xx, CPU alarm or failed health check | Correlate target reason, local journal and traffic timing. Restore service or rebuild target via reviewed Terraform. |
-| Infrastructure drift | Reviewed full plan or refresh-only plan reports changes | Confirm account, owner and intent. Reconcile through IaC with approved changes or recover state if corrupted. |
+| Infrastructure drift | Reviewed full plan or refresh-only plan reports changes | Confirm account, owner and intent. Use CloudTrail to find the change and the principal. Reconcile through IaC with approved changes or recover state if corrupted. |
+| Unexpected IAM or network change | CloudTrail event such as `AttachRolePolicy`, `PutRolePolicy`, `AuthorizeSecurityGroupIngress`, `PutBucketPolicy` or `DeleteTrail` outside a change window | Identify principal and source, compare with the approved plan, revert through Terraform and rotate affected credentials. |
+| Audit trail impairment | `StopLogging`, `DeleteTrail`, `UpdateTrail` or `PutBucketPolicy` on the trail bucket, or a failed `validate-logs` run | Treat as a security incident. Restore logging through Terraform and preserve existing log files and digests. |
 
 ## Triage and network investigation
 
@@ -32,4 +35,17 @@ The six built-in metric alarms evaluate five-minute periods, requiring two conse
 4. Contain in scope using an operator-reviewed change. Revert misconfiguration through Terraform, recover affected components, then rerun the observation and relevant allowed/denied tests.
 5. Record prevention, owner and follow-up. Use the [incident worksheet](../incidents/README.md) and [recovery playbook](../runbooks/README.md).
 
-CloudTrail and GuardDuty are excluded. CloudWatch and Flow Logs report service and network behavior. They do not provide a management-plane event trail, principal history or managed threat detections in this project.
+CloudWatch and Flow Logs report service and network behavior. CloudTrail provides the management-plane event trail and principal history. GuardDuty is excluded, so there are no managed threat detections.
+
+## CloudTrail queries
+
+Use Event history for the last 90 days, or the trail's S3 log files for exported evidence. Both are read-only.
+
+```bash
+aws cloudtrail lookup-events --max-results 20 \
+  --lookup-attributes AttributeKey=EventName,AttributeValue=AuthorizeSecurityGroupIngress
+aws cloudtrail get-trail-status --name atlasdesk-dev
+aws cloudtrail validate-logs --trail-arn "$trail_arn" --start-time "$start_utc"
+```
+
+IAM and STS events are recorded in us-east-1. For those, add `--region us-east-1` to `lookup-events` or read the trail's S3 log files, which hold all Regions.

@@ -1,6 +1,6 @@
 # ADR-011 — Scope and execution boundaries
 
-**Status** Accepted, 2026-12-10.
+**Status** Accepted, 2026-12-10. Amended by [ADR-016](ADR-016-cloudtrail-management-events.md), which brings CloudTrail management events into scope. GuardDuty remains excluded.
 
 **Context** AtlasDesk began as manual networking, S3 and IAM labs. The prior design considered OCI, CloudTrail and GuardDuty.
 

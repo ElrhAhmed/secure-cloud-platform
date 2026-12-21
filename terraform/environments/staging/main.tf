@@ -9,7 +9,11 @@ module "platform" {
   db_instance_class     = "db.t4g.small"
   db_multi_az           = false
   backup_retention_days = 7
+  deletion_protection   = true
   log_retention_days    = 7
+
+  # The trail is account-level and owned by the DEV root in the shared account.
+  enable_audit_trail = false
 
   connectivity_mode  = var.connectivity_mode
   availability_zones = var.availability_zones

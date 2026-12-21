@@ -30,7 +30,7 @@ run "isolated_subnets_and_service_routes" {
   }
 
   assert {
-    condition = { for key, subnet in aws_subnet.tier : key => subnet.cidr_block } == tomap({
+    condition = tomap({ for key, subnet in aws_subnet.tier : key => subnet.cidr_block }) == tomap({
       public_a = "10.10.1.0/24", public_b = "10.10.2.0/24", app_a = "10.10.11.0/24"
       app_b    = "10.10.12.0/24", data_a = "10.10.21.0/24", data_b = "10.10.22.0/24"
     })
@@ -123,11 +123,43 @@ run "private_ec2" {
       alltrue([for instance in aws_instance.app :
         !instance.associate_public_ip_address &&
         one(instance.metadata_options).http_tokens == "required" &&
-        one(instance.root_block_device).encrypted
+        one(instance.root_block_device).encrypted &&
+        instance.monitoring &&
+        instance.ebs_optimized
       ])
     )
     error_message = "Both application hosts require private networking, IMDSv2 and encrypted EBS."
   }
+}
+
+run "oversized_user_data_rejected" {
+  command = plan
+
+  module {
+    source = "../../modules/compute"
+  }
+
+  variables {
+    name              = "atlasdesk-dev"
+    environment       = "dev"
+    subnet_ids        = { app_a = "subnet-0123456789abcdef0" }
+    security_group_id = "sg-0123456789abcdef0"
+    instance_profile  = "atlasdesk-test"
+    instance_type     = "t3.micro"
+    ami_id            = "ami-0123456789abcdef0"
+    app_port          = 8080
+    # About 64 KB of high-entropy text that gzip cannot bring under the 16 KiB limit.
+    rds_ca_bundle = join("", [for index in range(1000) : sha256(tostring(index))])
+    app_config = {
+      region                = "eu-west-3"
+      bucket                = "atlasdesk-test"
+      key                   = "samples/welcome.txt"
+      db_hostname           = "mock.example.invalid"
+      diagnostic_secret_arn = null
+    }
+  }
+
+  expect_failures = [aws_instance.app]
 }
 
 run "private_postgres" {
@@ -147,6 +179,7 @@ run "private_postgres" {
     backup_retention_days = 1
     deletion_protection   = false
     disposable            = true
+    log_retention_days    = 3
   }
 
   assert {
@@ -159,6 +192,18 @@ run "private_postgres" {
       contains([for parameter in aws_db_parameter_group.postgres.parameter : "${parameter.name}=${parameter.value}"], "rds.force_ssl=1")
     )
     error_message = "DEV Postgres requires private encrypted storage, managed credentials, TLS and disposable lifecycle."
+  }
+
+  assert {
+    condition = (
+      aws_db_instance.postgres.iam_database_authentication_enabled &&
+      toset(aws_db_instance.postgres.enabled_cloudwatch_logs_exports) == toset(["postgresql", "upgrade"]) &&
+      toset([for group in aws_cloudwatch_log_group.exports : group.name]) == toset([
+        "/aws/rds/instance/atlasdesk-dev/postgresql", "/aws/rds/instance/atlasdesk-dev/upgrade"
+      ]) &&
+      alltrue([for group in aws_cloudwatch_log_group.exports : group.retention_in_days == 3])
+    )
+    error_message = "PostgreSQL logs must export to Terraform-managed groups with bounded retention, and IAM authentication must be available."
   }
 }
 
@@ -182,7 +227,10 @@ run "private_object_storage" {
       aws_s3_bucket_public_access_block.app.block_public_policy &&
       aws_s3_bucket_public_access_block.app.restrict_public_buckets &&
       one(aws_s3_bucket_ownership_controls.app.rule).object_ownership == "BucketOwnerEnforced" &&
-      one(one(aws_s3_bucket_server_side_encryption_configuration.app.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
+      one(one(aws_s3_bucket_server_side_encryption_configuration.app.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256" &&
+      one(aws_s3_bucket_versioning.app.versioning_configuration).status == "Enabled" &&
+      one(aws_s3_bucket_lifecycle_configuration.app.rule).status == "Enabled" &&
+      one(one(aws_s3_bucket_lifecycle_configuration.app.rule).abort_incomplete_multipart_upload).days_after_initiation == 7
     )
     error_message = "Persistent S3 storage must be private, encrypted, ACL-free and protected from automatic purge."
   }
@@ -320,6 +368,7 @@ run "protected_persistent_postgres" {
     backup_retention_days = 14
     deletion_protection   = true
     disposable            = false
+    log_retention_days    = 30
   }
 
   assert {
@@ -334,5 +383,72 @@ run "protected_persistent_postgres" {
       aws_db_instance.postgres.final_snapshot_identifier == "atlasdesk-prod-final"
     )
     error_message = "The persistent Multi-AZ profile must retain deletion protection and backups."
+  }
+}
+
+run "management_audit_trail" {
+  command = plan
+
+  module {
+    source = "../../modules/audit"
+  }
+
+  variables {
+    name       = "atlasdesk-dev"
+    account_id = "000000000000"
+    region     = "eu-west-3"
+    disposable = true
+  }
+
+  assert {
+    condition = (
+      aws_cloudtrail.management.is_multi_region_trail &&
+      aws_cloudtrail.management.include_global_service_events &&
+      aws_cloudtrail.management.enable_log_file_validation &&
+      aws_cloudtrail.management.enable_logging &&
+      aws_cloudtrail.management.s3_bucket_name == "atlasdesk-dev-trail-000000000000-eu-west-3" &&
+      one(aws_cloudtrail.management.event_selector).include_management_events &&
+      one(aws_cloudtrail.management.event_selector).read_write_type == "All" &&
+      length(one(aws_cloudtrail.management.event_selector).data_resource) == 0 &&
+      length(aws_cloudtrail.management.insight_selector) == 0
+    )
+    error_message = "One multi-Region management-events trail with log file validation and no paid data events or Insights."
+  }
+
+  assert {
+    condition = (
+      aws_s3_bucket.trail.force_destroy &&
+      aws_s3_bucket_public_access_block.trail.block_public_acls &&
+      aws_s3_bucket_public_access_block.trail.ignore_public_acls &&
+      aws_s3_bucket_public_access_block.trail.block_public_policy &&
+      aws_s3_bucket_public_access_block.trail.restrict_public_buckets &&
+      one(aws_s3_bucket_ownership_controls.trail.rule).object_ownership == "BucketOwnerEnforced" &&
+      one(one(aws_s3_bucket_server_side_encryption_configuration.trail.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256" &&
+      one(aws_s3_bucket_versioning.trail.versioning_configuration).status == "Enabled" &&
+      one(aws_s3_bucket_lifecycle_configuration.trail.rule).status == "Enabled"
+    )
+    error_message = "The CloudTrail bucket must be private, ACL-free, encrypted, versioned and lifecycle-managed."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_s3_bucket_policy.trail.policy).Statement) == 3 &&
+      anytrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Effect == "Deny" && statement.Action == "s3:*" &&
+        statement.Condition.Bool["aws:SecureTransport"] == "false"
+      ]) &&
+      alltrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Effect == "Deny" || (
+          statement.Principal == { Service = "cloudtrail.amazonaws.com" } &&
+          statement.Condition.StringEquals["aws:SourceArn"] == "arn:aws:cloudtrail:eu-west-3:000000000000:trail/atlasdesk-dev"
+        )
+      ]) &&
+      anytrue([for statement in jsondecode(aws_s3_bucket_policy.trail.policy).Statement :
+        statement.Action == "s3:PutObject" &&
+        statement.Resource == "arn:aws:s3:::atlasdesk-dev-trail-000000000000-eu-west-3/AWSLogs/000000000000/*" &&
+        statement.Condition.StringEquals["s3:x-amz-acl"] == "bucket-owner-full-control"
+      ])
+    )
+    error_message = "Only CloudTrail, for this trail, may write log files, and only under the account prefix over TLS."
   }
 }

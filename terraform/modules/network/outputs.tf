@@ -27,3 +27,8 @@ output "vpc_cidr" {
   description = "CIDR of the provisioned VPC."
   value       = aws_vpc.platform.cidr_block
 }
+
+output "endpoint_security_group_ids" {
+  description = "Security groups attached to the interface endpoints."
+  value       = distinct(flatten([for endpoint in aws_vpc_endpoint.service : tolist(endpoint.security_group_ids)]))
+}

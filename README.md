@@ -6,50 +6,30 @@ AtlasDesk is a three-tier AWS platform for a fictional help desk. A public load 
 
 ```mermaid
 flowchart TB
-    Client[Internet client]
-    Operator[Operator]
-    subgraph Region["AWS Paris · eu-west-3"]
-        subgraph VPC["DEV VPC · 10.10.0.0/16"]
-            IGW[Internet Gateway]
-            ALB["Application Load Balancer · public A and B"]
-            subgraph A["Availability Zone A"]
-                PublicA["Public A · 10.10.1.0/24"]
-                AppA["Private app A · 10.10.11.0/24 · EC2"]
-                DataA["Isolated data A · 10.10.21.0/24"]
-            end
-            subgraph B["Availability Zone B"]
-                PublicB["Public B · 10.10.2.0/24"]
-                AppB["Private app B · 10.10.12.0/24 · EC2"]
-                DataB["Isolated data B · 10.10.22.0/24"]
-            end
-            RDS["Private RDS PostgreSQL · DEV Single-AZ"]
-            Gateway["S3 gateway endpoint · app route tables"]
-            Endpoints["PrivateLink · app A and B"]
-            Flows[VPC Flow Logs]
-        end
-        S3[Private application S3]
-        Systems[Systems Manager and SSM Messages]
-        Secrets[RDS-managed Secrets Manager secret]
-        Role[EC2 instance profile and IAM role]
-        Metrics[CloudWatch metrics and Logs]
-        State[Private versioned S3 state and lockfiles]
+    Users["Internet users"]
+    subgraph VPC["DEV VPC · AWS Paris · two Availability Zones"]
+        ALB["Public tier · Application Load Balancer"]
+        App["Private app tier · two EC2 instances"]
+        DB["Isolated data tier · RDS PostgreSQL"]
+        ALB -->|HTTP 8080| App
+        App -->|PostgreSQL TLS 5432| DB
     end
-    Client -->|HTTP or optional HTTPS| IGW --> ALB
-    ALB -. placement .-> PublicA & PublicB
-    ALB -->|HTTP 8080| AppA & AppB
-    AppA & AppB -->|PostgreSQL TLS 5432| RDS
-    RDS -. DB subnet group .-> DataA & DataB
-    AppA & AppB -->|HTTPS| Gateway --> S3
-    AppA & AppB -->|HTTPS| Endpoints --> Systems & Secrets
-    AppA & AppB -. instance identity .-> Role
-    RDS -. generates and rotates .-> Secrets
-    Flows -. delivery role .-> Metrics
-    ALB & AppA & AppB & RDS -. native metrics .-> Metrics
-    Operator -. Session Manager .-> Systems
-    Operator -. Terraform backend .-> State
+    Users -->|HTTP or optional HTTPS| ALB
 ```
 
-Internet traffic reaches the ALB across two public subnets in Paris. It forwards HTTP on port 8080 to two private EC2 instances in different Availability Zones. PostgreSQL uses an isolated two-AZ subnet group and runs Single-AZ in DEV. The S3 gateway endpoint serves the fixture and the regional Amazon Linux package repository. Interface endpoints provide private access to Systems Manager, SSM Messages and DEV Secrets Manager. An approved single NAT gateway can replace the interface endpoints while keeping the S3 path intact. [Architecture and network flows](docs/architecture.md)
+The ALB spans two public subnets and sends requests to one private EC2 instance in each Availability Zone. DEV uses one PostgreSQL instance in an isolated database tier. The diagram shows the incoming request path. [Subnet layout and network flows](docs/architecture.md)
+
+### Where is the NAT gateway?
+
+DEV defaults to `connectivity_mode = "endpoints"`. The EC2 instances reach the AWS services they need through dedicated VPC endpoints. The public ALB accepts incoming requests through the Internet Gateway. A NAT gateway is only needed for the optional outbound path.
+
+| Outbound traffic from EC2 | Route |
+|---|---|
+| S3 fixture and Amazon Linux packages | S3 gateway endpoint in both modes |
+| Systems Manager and Secrets Manager | PrivateLink interface endpoints in the default mode |
+| Outbound HTTPS in NAT mode | One NAT gateway in public subnet A, then the Internet Gateway |
+
+Setting `connectivity_mode = "nat"` replaces the interface endpoints with a single NAT gateway and an Elastic IP. Both app subnets share that gateway for outbound HTTPS. The database subnets stay isolated. Confirm service eligibility and cost before choosing a profile. [Connectivity decision](docs/adr/ADR-013-network-and-identity.md) · [Cost model](docs/cost-strategy.md)
 
 ## Technology and security
 
@@ -59,10 +39,11 @@ Internet traffic reaches the ALB across two public subnets in Paris. It forwards
 | VPC, ALB, EC2 and RDS | Segmented ingress, web and data tiers, with EC2 and PostgreSQL privately addressed |
 | S3 and native Terraform S3 locking | Encrypted application storage and a separate versioned state bucket with per-environment lockfiles |
 | IAM, Systems Manager and Secrets Manager | Temporary EC2 credentials, Session Manager access, exact S3 object permissions and RDS-managed credentials |
-| CloudWatch and VPC Flow Logs | Target health, 5xx, CPU and network telemetry. Application logs remain on the hosts. |
+| CloudWatch, VPC Flow Logs and RDS logs | Target health, 5xx, CPU, network and PostgreSQL telemetry. Application logs remain on the hosts. |
+| CloudTrail | One multi-Region management-events trail owned by DEV, with log file validation and a dedicated private, encrypted, versioned bucket |
 | GitHub Actions and Checkov | Read-only repository CI with offline Terraform validation, native mocked plans and a strict IaC scan |
 
-Security-group references permit ALB-to-app and app-to-database traffic. EC2 requires IMDSv2. EBS, RDS and S3 are encrypted at rest. S3 disables ACLs, blocks public access and enforces HTTPS. The DEV database diagnostic is root-only and verifies the RDS hostname and CA. Persistent environments omit the master-secret grant. [Security design](docs/security-model.md) · [IAM matrix](docs/iam-matrix.md)
+Security-group references permit ALB-to-app and app-to-database traffic. EC2 requires IMDSv2. EBS, RDS and S3 are encrypted at rest. RDS and the ALB keep deletion protection on outside DEV. S3 disables ACLs, blocks public access and enforces HTTPS. The DEV database diagnostic is root-only and verifies the RDS hostname and CA. Persistent environments omit the master-secret grant. [Security design](docs/security-model.md) · [IAM matrix](docs/iam-matrix.md)
 
 ## Terraform layout
 
@@ -84,7 +65,7 @@ Security-group references permit ALB-to-app and app-to-database traffic. EC2 req
 | Root | Network or scope | Lifecycle |
 |---|---|---|
 | Bootstrap | Separate local state | Operator creates the versioned remote state bucket first |
-| DEV | `10.10.0.0/16` | Temporary deployment, small nodes, Single-AZ RDS, bounded log retention |
+| DEV | `10.10.0.0/16` | Temporary deployment, small nodes, Single-AZ RDS, bounded log retention, the account's CloudTrail trail |
 | STAGING | `10.20.0.0/16` | Undeployed reference, larger nodes and database deletion protection |
 | PROD | `10.30.0.0/16` | Undeployed reference with Multi-AZ RDS and longer backup retention |
 
@@ -102,7 +83,7 @@ done
 checkov --directory terraform --framework terraform --skip-download --compact
 ```
 
-See the [verification record](evidence/README.md) for observed checks. Any unresolved Checkov finding requiring remediation blocks deployment. Provider-backed verification, CI results and Terraform deployment evidence are pending.
+See the [verification record](evidence/README.md) for observed checks. Checkov reports no failures. Every skipped check is justified in the [policy register](policy/README.md). Any new unresolved finding blocks deployment. Live Terraform deployment evidence is pending. [Deploy readiness](docs/DEPLOY-READINESS.md)
 
 The operator confirms Paris service eligibility, quotas, credits and a reviewed cost estimate, then applies the separate bootstrap and one complete DEV plan. Acceptance covers both ALB targets, IAM allowed/denied cases, private database TLS, state locking, flow logs and recovery. Keep DEV under 24 hours. The planning allowance is about $10 in credits for the modeled usage, with a $30 ceiling and zero out-of-pocket spending. Remove DEV before retiring its state backend. Verify workload inventory and delayed Billing separately.
 
@@ -110,4 +91,4 @@ The operator confirms Paris service eligibility, quotas, credits and a reviewed 
 
 ## Operational trade-offs
 
-DEV uses fixed application hosts, a Single-AZ database and HTTP at the public edge unless an existing matching ACM certificate is configured. ALB-to-target traffic uses HTTP. The DEV diagnostic relies on a privileged RDS credential and a trusted host. A persistent workload needs a dedicated SQL identity. Local application logs and short Flow Logs retention require timely evidence collection. The available telemetry covers operational and network behavior. Management API audit and actor attribution are outside this scope. [SOC playbook](docs/soc/README.md) · [Recovery](docs/runbooks/README.md) · [Decisions](docs/adr/ADR-011-terraform-first-scope.md)
+DEV uses fixed application hosts, a Single-AZ database and HTTP at the public edge unless an existing matching ACM certificate is configured. ALB-to-target traffic uses HTTP. The DEV diagnostic relies on a privileged RDS credential and a trusted host. A persistent workload needs a dedicated SQL identity. Local application logs and short Flow Logs retention require timely evidence collection. The available telemetry covers operational and network behavior, and CloudTrail records management API calls with actor attribution. Data-plane reads and managed threat detection are outside this scope. DEV teardown removes the trail logs, so export evidence first. [SOC playbook](docs/soc/README.md) · [CloudTrail decision](docs/adr/ADR-016-cloudtrail-management-events.md) [Recovery](docs/runbooks/README.md) · [Decisions](docs/adr/ADR-011-terraform-first-scope.md)

@@ -18,14 +18,14 @@ terraform plan -destroy -input=false -lock-timeout=60s -out=dev-destroy.tfplan
 terraform show dev-destroy.tfplan
 ```
 
-The reviewed plan must cover only DEV-owned resources. Confirm the disposable bucket contains only demonstration data and verify that backup retention and RDS final snapshot behavior are as intended. If state is missing, follow [state recovery](runbooks/README.md). Under an exclusive operator change window, apply the reviewed destroy plan.
+The reviewed plan must cover only DEV-owned resources, including the CloudTrail trail and its bucket. Export any CloudTrail log files and digests needed as evidence before applying, because DEV teardown deletes them. Confirm the disposable bucket contains only demonstration data and verify that backup retention and RDS final snapshot behavior are as intended. If state is missing, follow [state recovery](runbooks/README.md). Under an exclusive operator change window, apply the reviewed destroy plan.
 
 ```bash
 terraform apply dev-destroy.tfplan
 terraform state list
 ```
 
-An empty state is expected. Capture before/after values privately and redact them for evidence. Cross-check the original inventory and resources below, including any optional resources created outside the workload state during acceptance. Interpret terminated/deleting states according to service status and recheck once deletion completes.
+An empty state is expected. CloudTrail can deliver one last log file shortly after the trail is deleted. If bucket deletion fails with `BucketNotEmpty`, create and review a fresh destroy plan and apply it. Capture before/after values privately and redact them for evidence. Cross-check the original inventory and resources below, including any optional resources created outside the workload state during acceptance. Interpret terminated/deleting states according to service status and recheck once deletion completes.
 
 ```bash
 aws ec2 describe-instances --filters Name=tag:Project,Values=AtlasDesk Name=tag:Environment,Values=dev
@@ -42,6 +42,9 @@ aws rds describe-db-instance-automated-backups --db-instance-identifier atlasdes
 aws secretsmanager list-secrets --include-planned-deletion --query 'SecretList[?OwningService==`rds`].[Name,DeletedDate]'
 aws s3api list-buckets --query 'Buckets[?starts_with(Name, `atlasdesk-dev-assets-`)].Name'
 aws logs describe-log-groups --log-group-name-prefix /atlasdesk/dev/
+aws logs describe-log-groups --log-group-name-prefix /aws/rds/instance/atlasdesk-dev/
+aws cloudtrail describe-trails --trail-name-list atlasdesk-dev
+aws s3api list-buckets --query 'Buckets[?starts_with(Name, `atlasdesk-dev-trail-`)].Name'
 aws cloudwatch describe-alarms --alarm-name-prefix atlasdesk-dev-
 ```
 

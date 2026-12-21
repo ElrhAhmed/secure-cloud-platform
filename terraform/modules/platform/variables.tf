@@ -84,3 +84,20 @@ variable "rds_ca_bundle" {
   type        = string
   nullable    = false
 }
+
+variable "deletion_protection" {
+  description = "AWS deletion protection for RDS and the ALB. Only disposable DEV may disable it."
+  type        = bool
+  nullable    = false
+
+  validation {
+    condition     = var.deletion_protection || var.environment == "dev"
+    error_message = "Persistent environments must enable deletion protection."
+  }
+}
+
+variable "enable_audit_trail" {
+  description = "Create the account's management-events CloudTrail trail. Enable in one root per account."
+  type        = bool
+  nullable    = false
+}

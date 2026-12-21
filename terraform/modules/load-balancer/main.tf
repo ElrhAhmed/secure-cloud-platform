@@ -1,4 +1,6 @@
 resource "aws_lb" "public" {
+  # checkov:skip=CKV2_AWS_28:AWS WAF has hourly and per-rule charges outside the lab budget; the ALB serves synthetic data only.
+  # checkov:skip=CKV_AWS_91:Access logs need a dedicated bucket with an ELB delivery policy; ALB metrics and VPC Flow Logs are used instead.
   name                       = var.name
   internal                   = false
   load_balancer_type         = "application"
@@ -10,6 +12,7 @@ resource "aws_lb" "public" {
 }
 
 resource "aws_lb_target_group" "app" {
+  # checkov:skip=CKV_AWS_378:TLS terminates at the ALB. Targets are private, reachable only from the ALB security group, and hold no certificate.
   name                 = var.name
   vpc_id               = var.vpc_id
   port                 = var.app_port

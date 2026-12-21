@@ -1,4 +1,8 @@
 resource "aws_s3_bucket" "state" {
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the lab budget.
+  # checkov:skip=CKV_AWS_144:Cross-region replication is outside the single-Region lab; versioning and an encrypted offline copy provide recovery.
+  # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail records state bucket management calls.
+  # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications on the state bucket.
   bucket        = "atlasdesk-tfstate-${var.expected_account_id}-${var.aws_region}"
   force_destroy = false
 
@@ -39,6 +43,34 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
       sse_algorithm = "AES256"
     }
   }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+
+  rule {
+    id     = "retain-recent-state-versions"
+    status = "Enabled"
+    filter {}
+
+    # Current state objects never expire. Older versions are kept for 90 days, and the
+    # newest ten noncurrent versions of each key are always kept for recovery.
+    noncurrent_version_expiration {
+      noncurrent_days           = 90
+      newer_noncurrent_versions = 10
+    }
+
+    # Removes delete markers left by released lockfiles once their versions have expired.
+    expiration {
+      expired_object_delete_marker = true
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.state]
 }
 
 resource "aws_s3_bucket_policy" "state" {

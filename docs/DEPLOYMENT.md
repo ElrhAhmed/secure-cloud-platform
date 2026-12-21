@@ -32,7 +32,13 @@ aws rds describe-orderable-db-instance-options --engine postgres --db-instance-c
 aws ec2 describe-vpc-endpoint-services --service-names \
   com.amazonaws.eu-west-3.s3 com.amazonaws.eu-west-3.ssm \
   com.amazonaws.eu-west-3.ssmmessages com.amazonaws.eu-west-3.secretsmanager
+aws cloudtrail describe-trails --include-shadow-trails \
+  --query 'trailList[].[Name,HomeRegion,IsMultiRegionTrail,IsOrganizationTrail]'
+aws iam list-roles --query 'Roles[?starts_with(RoleName, `atlasdesk-`)].RoleName'
+aws s3api list-buckets --query 'Buckets[?starts_with(Name, `atlasdesk-`)].Name'
 ```
+
+If any trail already records management events, set `TF_VAR_enable_audit_trail=false` or reprice, because a second trail is charged. Existing `atlasdesk-` IAM roles or buckets from earlier manual labs will collide with Terraform names: remove them through their original process or stop for review.
 
 For reproducibility, pin the reviewed two availability zones, AMI and available PostgreSQL 16 minor release in private DEV settings. The official public parameter resolves the standard x86_64 AMI. Inspect the AWS-owned image and check it is available and eligible before using it. The optional certificate should already exist in ACM in Paris and cover an existing hostname you control. If omitted, test simple HTTP on the ALB DNS name.
 
@@ -96,8 +102,10 @@ terraform show dev.tfplan
 Use workspace `default`. An empty state is expected on first deployment. Stop on unexpected existing resources, replacements, deletions, quota issues or cost uncertainty. Verify single-account and DEV naming, RDS and its managed secret, the selected mode, target counts, security controls and plan cost. Keep no customer or persistent data in the disposable bucket. Do not switch connectivity modes after partial provisioning without reviewing a fresh plan.
 
 ```bash
+deploy_start_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 terraform apply dev.tfplan
 terraform output -json inventory
+terraform output -json controls
 ```
 
 Perform [acceptance tests](ACCEPTANCE_TESTS.md). Use CloudWatch and target health to verify availability. Use SSM to inspect `cloud-init status --long` and both systemd units before running diagnostics. Follow [recovery](runbooks/README.md) for partial apply and [teardown](TEARDOWN.md) before the time limit. Keep private inventory details and configuration available until teardown completes.

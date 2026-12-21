@@ -5,6 +5,7 @@ locals {
 resource "aws_security_group" "tier" {
   for_each = local.tiers
 
+  # checkov:skip=CKV2_AWS_5:False positive. The groups are attached to the ALB, EC2, RDS and endpoints in other modules, as the platform tests assert.
   name        = "${var.name}-${each.key}"
   description = "AtlasDesk ${each.key} tier"
   vpc_id      = var.vpc_id

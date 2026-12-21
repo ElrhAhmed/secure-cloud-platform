@@ -80,3 +80,10 @@ variable "rds_ca_bundle" {
     error_message = "Supply the public RDS regional CA bundle in PEM format."
   }
 }
+
+variable "enable_audit_trail" {
+  description = "Create the account's management-events CloudTrail trail. Set false if the account already has a trail recording management events, which would make this one a paid copy."
+  type        = bool
+  default     = true
+  nullable    = false
+}
