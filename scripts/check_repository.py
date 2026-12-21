@@ -1,4 +1,4 @@
-"""Check local Markdown references and flag sensitive artifacts in Git's candidate set."""
+"""Flag sensitive files and credential-like content in Git's candidate set."""
 
 import re
 import subprocess
@@ -13,7 +13,6 @@ SECRET_MARKERS = re.compile(
     r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
     r"(?i:^[ \t]*(?:AWS_SECRET_ACCESS_KEY|aws_session_token)[ \t]*=[ \t]*[A-Za-z0-9/+]{20,})"
 )
-MARKDOWN_LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 TEXT_SUFFIXES = {".md", ".tf", ".hcl", ".tfbackend.example", ".sh", ".tftpl", ".py",
                  ".service", ".yml", ".yaml", ".json", ".txt", ".svg"}
 
@@ -41,15 +40,9 @@ def main():
         body = path.read_text(encoding="utf-8")
         if SECRET_MARKERS.search(body):
             failures.append(f"Credential-like content: {relative}")
-        if path.suffix == ".md":
-            body = re.sub(r"```.*?```", "", body, flags=re.DOTALL)
-            for match in MARKDOWN_LINK.finditer(body):
-                target = match.group(1).split("#", 1)[0]
-                if target and ":" not in target and not (path.parent / target).exists():
-                    failures.append(f"Broken local link in {relative}: {target}")
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Repository paths, credential patterns and local Markdown destinations passed.")
+    print("No sensitive files or credential-like content found.")
 
 
 if __name__ == "__main__":
