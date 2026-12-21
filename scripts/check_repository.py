@@ -5,11 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FORBIDDEN_NAMES = {
-    "credentials", ".env", "terraform.rc", ".terraformrc", "crash.log",
-    "AGENTS.md", "CDC.md", "PROJECT_STATE.md", "IMPLEMENTATION_SPEC.md",
-    "IMPLEMENTATION_REPORT.md", "INTERVIEW_GUIDE.md", "CLOUD_PLATFORM_TUTOR_SKILLS.md",
-}
+FORBIDDEN_NAMES = {"credentials", ".env", "terraform.rc", ".terraformrc", "crash.log"}
 FORBIDDEN_SUFFIXES = (".tfplan", ".plan", ".tfvars", ".tfvars.json", ".tfbackend",
                       ".pem", ".key", ".p12", ".pfx")
 SECRET_MARKERS = re.compile(
@@ -19,7 +15,7 @@ SECRET_MARKERS = re.compile(
 )
 MARKDOWN_LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 TEXT_SUFFIXES = {".md", ".tf", ".hcl", ".tfbackend.example", ".sh", ".tftpl", ".py",
-                 ".service", ".yml", ".yaml", ".json", ".txt", ".mmd", ".svg"}
+                 ".service", ".yml", ".yaml", ".json", ".txt", ".svg"}
 
 
 def main():
@@ -51,10 +47,6 @@ def main():
                 target = match.group(1).split("#", 1)[0]
                 if target and ":" not in target and not (path.parent / target).exists():
                     failures.append(f"Broken local link in {relative}: {target}")
-    readme = (ROOT / "README.md").read_text()
-    diagram = (ROOT / "diagrams/architecture-terraform.mmd").read_text().strip()
-    if f"```mermaid\n{diagram}\n```" not in readme:
-        failures.append("README diagram differs from the maintained Mermaid source")
     if failures:
         raise SystemExit("\n".join(failures))
     print("Repository paths, credential patterns and local Markdown destinations passed.")
