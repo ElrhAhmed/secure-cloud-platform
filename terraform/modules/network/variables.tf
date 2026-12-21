@@ -50,8 +50,3 @@ variable "app_bucket_arn" {
   nullable    = false
 }
 
-variable "enable_secret_endpoint" {
-  description = "Also provision the Secrets Manager interface endpoint for DEV diagnostics."
-  type        = bool
-  nullable    = false
-}

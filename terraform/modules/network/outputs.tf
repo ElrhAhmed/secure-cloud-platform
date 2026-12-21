@@ -32,3 +32,8 @@ output "endpoint_security_group_ids" {
   description = "Security groups attached to the interface endpoints."
   value       = distinct(flatten([for endpoint in aws_vpc_endpoint.service : tolist(endpoint.security_group_ids)]))
 }
+
+output "nat_gateway_ids" {
+  description = "NAT gateway IDs keyed by app subnet. Empty in endpoints mode."
+  value       = { for key, gateway in aws_nat_gateway.app : key => gateway.id }
+}

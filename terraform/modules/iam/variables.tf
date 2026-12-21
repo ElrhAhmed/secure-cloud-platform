@@ -23,7 +23,7 @@ variable "sample_arn" {
 }
 
 variable "diagnostic_secret_arn" {
-  description = "RDS-managed secret ARN allowed in DEV, otherwise null."
+  description = "RDS-managed secret the app servers may read, or null for no grant."
   type        = string
 }
 

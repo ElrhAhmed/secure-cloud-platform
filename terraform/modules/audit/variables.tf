@@ -16,8 +16,8 @@ variable "region" {
   nullable    = false
 }
 
-variable "disposable" {
-  description = "Whether the log bucket may be purged during teardown."
+variable "force_destroy" {
+  description = "Allow Terraform to delete the bucket while it still holds objects."
   type        = bool
   nullable    = false
 }

@@ -25,7 +25,7 @@ locals {
     data_b   = { tier = "data", zone = 1, netnum = 22 }
   }
   app_subnets = { for key, subnet in local.subnets : key => subnet if subnet.tier == "app" }
-  services    = concat(["ssm", "ssmmessages"], var.enable_secret_endpoint ? ["secretsmanager"] : [])
+  services    = ["ssm", "ssmmessages", "secretsmanager"]
 }
 
 resource "aws_vpc" "platform" {

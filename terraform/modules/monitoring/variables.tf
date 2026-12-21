@@ -4,12 +4,6 @@ variable "name" {
   nullable    = false
 }
 
-variable "environment" {
-  description = "Environment name used for resource naming and lifecycle."
-  type        = string
-  nullable    = false
-}
-
 variable "retention_days" {
   description = "VPC Flow Logs retention in days."
   type        = number

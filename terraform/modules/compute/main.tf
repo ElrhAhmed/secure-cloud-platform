@@ -59,9 +59,8 @@ resource "aws_instance" "app" {
 
   tags = { Name = "${var.name}-${each.key}", Tier = "application" }
   volume_tags = {
-    Name        = "${var.name}-${each.key}-root"
-    Project     = "AtlasDesk"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
+    Name      = "${var.name}-${each.key}-root"
+    Project   = var.name
+    ManagedBy = "Terraform"
   }
 }

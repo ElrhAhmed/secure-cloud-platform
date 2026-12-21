@@ -9,8 +9,8 @@ variable "bucket_name" {
   }
 }
 
-variable "disposable" {
-  description = "Whether DEV data may be purged during teardown."
+variable "force_destroy" {
+  description = "Allow Terraform to delete the bucket while it still holds objects."
   type        = bool
   nullable    = false
 }
