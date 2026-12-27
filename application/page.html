@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AtlasDesk | IT service desk</title>
+<meta name="description" content="AtlasDesk is an IT service desk that keeps every request in one queue, with a clear status and owner.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232f6fed'/%3E%3Cpath d='M8 10h16M8 16h11M8 22h6' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Plex;src:url(/fonts/plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
+@font-face{font-family:PlexMono;src:url(/fonts/plex-mono.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--bg:#0f1216;--panel:#161a20;--side:#13171c;--line:#282e37;--ink:#f0f3f6;--soft:#a2acb9;--blue:#2f6fed;--sky:#82b1ff;--amber:#f0b35a;--green:#62c793;--red:#ff8b7e}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;background:var(--bg)}
+body{font:400 15px/1.5 Plex,"Segoe UI",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.wrap{max-width:1280px;margin:auto;padding:0 40px}
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:32px;height:64px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:600;font-size:18px;letter-spacing:-.01em;margin-right:auto}
+.brand svg{width:26px}
+nav{display:flex;gap:30px;color:var(--soft)}
+nav a:hover{color:var(--ink)}
+.intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px;align-items:end;padding-top:64px;padding-bottom:44px}
+h1{font-size:clamp(38px,4.5vw,60px);line-height:1.05;font-weight:500;letter-spacing:-.035em;text-wrap:balance}
+.intro p{font-size:18px;color:var(--soft);max-width:27em;margin-bottom:22px;text-wrap:pretty}
+.go{display:inline-block;background:var(--blue);color:#fff;font-weight:500;padding:11px 20px;border-radius:5px}
+.go:hover{background:#4a83f3}
+.desk{display:grid;grid-template-columns:228px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+fieldset{border:0;border-right:1px solid var(--line);background:var(--side);padding:20px 12px;min-width:0}
+h2{font-size:15px;font-weight:600}
+fieldset h2{padding:0 12px 14px}
+label{display:flex;justify-content:space-between;color:var(--soft);padding:8px 12px;border-radius:5px;cursor:pointer}
+label:hover{color:var(--ink)}
+label span{font-variant-numeric:tabular-nums}
+input{position:absolute;opacity:0;pointer-events:none}
+label:has(:checked){background:#20314f;color:#fff}
+label:has(:focus-visible){outline:2px solid var(--sky)}
+table{width:100%;border-collapse:collapse;text-align:left}
+th{font-size:13px;font-weight:400;color:var(--soft);padding:14px 16px;border-bottom:1px solid var(--line)}
+td{padding:0 16px;height:58px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border:0}
+th:first-child,td:first-child{padding-left:24px}th:last-child,td:last-child{padding-right:24px}
+tbody tr:hover{background:#1a1f27}
+.id{font:400 13.5px PlexMono,Consolas,monospace;color:var(--soft)}
+.subject{font-weight:500;width:100%}
+.team,.normal,.none{color:var(--soft)}
+.high{color:var(--red);font-weight:500}
+.who{display:inline-grid;margin-block:-8px;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:50%;background:#2b3442;font-size:12px;font-weight:600}
+.state{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.state::before{content:"";width:8px;height:8px;border-radius:2px;background:currentColor}
+.open .state{color:var(--amber)}.progress .state{color:var(--sky)}.resolved .state{color:var(--green)}
+.desk:has(#f-open:checked) tbody tr:not(.open),.desk:has(#f-progress:checked) tbody tr:not(.progress),.desk:has(#f-resolved:checked) tbody tr:not(.resolved){display:none}
+.empty{grid-column:1/-1;padding:90px 24px;color:var(--soft);text-align:center}
+.how{padding-top:104px;padding-bottom:104px}
+.how h2{font-size:32px;line-height:1.15;font-weight:500;letter-spacing:-.028em;margin-bottom:44px}
+ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr)}
+li{position:relative;border-top:2px solid var(--line);padding:26px 44px 0 0}
+li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:3px;background:var(--amber);box-shadow:0 0 0 6px var(--bg)}
+li:nth-child(2)::before{background:var(--sky)}li:nth-child(3)::before{background:var(--green)}
+h3{font-size:18px;font-weight:600;margin-bottom:6px}
+li p{color:var(--soft);max-width:22em}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;padding-top:22px;padding-bottom:22px}
+@media(max-width:1020px){.wrap{padding-left:22px;padding-right:22px}.intro{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:44px}.desk{grid-template-columns:minmax(0,1fr)}fieldset{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px;padding:12px}fieldset h2{display:none}label{gap:8px}.team{display:none}.how{padding-top:68px;padding-bottom:68px}}
+@media(max-width:700px){nav{display:none}thead,.who,.normal{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:14px 18px;border-bottom:1px solid var(--line);gap:2px 12px}tr:last-child{border:0}td,td:first-child{padding:0;height:auto;border:0;white-space:normal}.subject{order:-2}.last{order:-1}ol{grid-template-columns:1fr;gap:38px}label{padding:6px 10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#2f6fed"/><path d="M8 10h16M8 16h11M8 22h6" stroke="#fff" stroke-width="3"/></svg>AtlasDesk</a>
+<nav aria-label="Main"><a href="#queue">Requests</a><a href="#how">How it works</a></nav>
+</div></header>
+<main>
+<section class="wrap intro">
+<h1>The IT service desk your whole company can follow.</h1>
+<div><p>Hardware, access and outages in one queue. Every request shows its status, its priority and who is on it.</p>
+<a class="go" href="#how">See how it works</a></div>
+</section>
+<section class="wrap" id="queue"><div class="desk">
+$tickets
+</div></section>
+<section class="wrap how" id="how">
+<h2>From report to resolved</h2>
+<ol>
+<li><h3>Report</h3><p>An employee describes the problem once. It enters the queue with their team and a priority.</p></li>
+<li><h3>Assign</h3><p>One technician takes it. Their name stays on the request, so nobody has to ask who has it.</p></li>
+<li><h3>Resolve</h3><p>The status changes for everyone at the same time, and the request stays on record.</p></li>
+</ol>
+</section>
+</main>
+<footer><div class="wrap"><span>AtlasDesk</span><span>Served by $node</span></div></footer>
+</body>
+</html>

@@ -4,15 +4,25 @@ locals {
   # EC2 accepts at most 16 KiB of raw user data. The gzip payload is measured as base64,
   # where 16 KiB is 21,848 characters. The uncompressed script is already above the limit.
   user_data_base64_limit = 21848
-  user_data = { for key, subnet in var.subnet_ids : key => base64gzip(templatefile("${local.application_dir}/bootstrap.sh.tftpl", {
-    server     = filebase64("${local.application_dir}/server.py")
-    diagnose   = filebase64("${local.application_dir}/diagnose.py")
-    http_unit  = filebase64("${local.application_dir}/atlasdesk.service")
-    tools_unit = filebase64("${local.application_dir}/atlasdesk-tools.service")
-    rds_ca     = base64encode(var.rds_ca_bundle)
-    http_env   = base64encode("APP_PORT=${var.app_port}\nAPP_NODE=${key}\n")
-    config     = base64encode(jsonencode(var.app_config))
-  })) }
+  files = {
+    server        = "server.py"
+    page          = "page.html"
+    diagnose      = "diagnose.py"
+    tickets       = "tickets.py"
+    http_unit     = "atlasdesk.service"
+    tools_unit    = "atlasdesk-tools.service"
+    tickets_unit  = "atlasdesk-tickets.service"
+    tickets_timer = "atlasdesk-tickets.timer"
+  }
+  # Each file is compressed on its own, because gzip cannot shrink text once it is base64.
+  user_data = { for key, subnet in var.subnet_ids : key => base64gzip(templatefile("${local.application_dir}/bootstrap.sh.tftpl", merge(
+    { for name, path in local.files : name => base64gzip(file("${local.application_dir}/${path}")) },
+    {
+      rds_ca   = base64gzip(var.rds_ca_bundle)
+      http_env = base64gzip("APP_PORT=${var.app_port}\nAPP_NODE=${key}\n")
+      config   = base64gzip(jsonencode(var.app_config))
+    }
+  ))) }
 }
 
 resource "aws_instance" "app" {

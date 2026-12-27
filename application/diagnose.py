@@ -48,26 +48,26 @@ def check_s3_deny(config):
     return result.returncode != 0 and "AccessDenied" in result.stderr
 
 
-def check_database(config):
+def read_credentials(config):
     result = aws(config, "secretsmanager", "get-secret-value", "--secret-id",
                  config["diagnostic_secret_arn"], "--version-stage", "AWSCURRENT",
                  "--query", "SecretString", "--output", "text")
     if result.returncode != 0:
-        print(json.dumps({"check": "managed_secret", "result": "retry"}), flush=True)
-        return False
+        return None
     try:
         secret = json.loads(result.stdout)
-        username = secret["username"]
-        password = secret["password"]
-        if not isinstance(username, str) or not isinstance(password, str):
-            return False
+        username, password = secret["username"], secret["password"]
     except (ValueError, KeyError, TypeError):
-        return False
+        return None
+    if not isinstance(username, str) or not isinstance(password, str):
+        return None
+    return username, password
 
-    print(json.dumps({"check": "managed_secret", "result": "pass"}), flush=True)
-    result = command(
-        ["psql", "-X", "-w", "-Atq", "-v", "ON_ERROR_STOP=1",
-         "-c", "BEGIN READ ONLY; SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid(); COMMIT;"],
+
+def run_sql(config, credentials, sql):
+    username, password = credentials
+    return command(
+        ["psql", "-X", "-w", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", sql],
         extra_env={
             "PGHOST": config["db_hostname"],
             "PGPORT": "5432",
@@ -80,6 +80,15 @@ def check_database(config):
             "PGOPTIONS": "-c statement_timeout=5000",
         },
     )
+
+
+def check_database(config):
+    credentials = read_credentials(config)
+    print(json.dumps({"check": "managed_secret", "result": "pass" if credentials else "retry"}), flush=True)
+    if credentials is None:
+        return False
+    result = run_sql(config, credentials, "BEGIN READ ONLY; SELECT ssl FROM pg_stat_ssl "
+                     "WHERE pid = pg_backend_pid(); COMMIT;")
     return result.returncode == 0 and result.stdout.strip() == "t"
 
 
