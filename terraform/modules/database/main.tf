@@ -23,17 +23,17 @@ locals {
 resource "aws_cloudwatch_log_group" "exports" {
   for_each = local.log_exports
 
-  # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the lab budget.
-  # checkov:skip=CKV_AWS_338:Retention is a root input; one year is not needed for synthetic data.
+  # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the project budget.
+  # checkov:skip=CKV_AWS_338:Retention is a root input; one year is not needed for this workload.
   name              = "/aws/rds/instance/${var.name}/${each.key}"
   retention_in_days = var.log_retention_days
 }
 
 resource "aws_db_instance" "postgres" {
   # checkov:skip=CKV_AWS_157:Multi-AZ is a root input (db_multi_az), on by default.
-  # checkov:skip=CKV_AWS_353:Performance Insights adds cost and is not required for the synthetic workload.
+  # checkov:skip=CKV_AWS_353:Performance Insights adds cost and is not required for this workload.
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring adds an IAM role and CloudWatch Logs ingestion; basic RDS metrics and alarms are used instead.
-  # checkov:skip=CKV_AWS_293:Deletion protection is a root input, off by default so the demo can be destroyed in one step.
+  # checkov:skip=CKV_AWS_293:Deletion protection is a root input, off by default so the stack can be destroyed in one step.
   identifier                  = var.name
   engine                      = "postgres"
   engine_version              = var.engine_version

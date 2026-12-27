@@ -1,5 +1,5 @@
 resource "aws_cloudwatch_log_group" "flow" {
-  # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the lab budget.
+  # checkov:skip=CKV_AWS_158:AWS-owned CloudWatch Logs encryption; a KMS CMK adds cost outside the project budget.
   name              = "/${var.name}/vpc-flow-logs"
   retention_in_days = var.retention_days
 }

@@ -1,6 +1,6 @@
 resource "aws_s3_bucket" "state" {
-  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the lab budget.
-  # checkov:skip=CKV_AWS_144:Cross-region replication is outside the single-Region lab; versioning and an encrypted offline copy provide recovery.
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the project budget.
+  # checkov:skip=CKV_AWS_144:Cross-region replication is outside the single-Region design; versioning provides recovery.
   # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail records state bucket management calls.
   # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications on the state bucket.
   bucket        = "atlasdesk-tfstate-${var.expected_account_id}-${var.aws_region}"

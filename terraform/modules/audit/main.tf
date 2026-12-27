@@ -9,8 +9,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "trail" {
-  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the lab budget.
-  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage for a single-Region lab trail.
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the project budget.
+  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage for a single-Region trail.
   # checkov:skip=CKV_AWS_18:Server access logging of the audit bucket would need a further log bucket.
   # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications on the audit bucket.
   bucket        = local.bucket_name
@@ -121,7 +121,7 @@ resource "aws_s3_bucket_policy" "trail" {
 }
 
 resource "aws_cloudtrail" "management" {
-  # checkov:skip=CKV_AWS_35:Log files use SSE-S3 on the dedicated bucket; a KMS CMK adds cost outside the lab budget.
+  # checkov:skip=CKV_AWS_35:Log files use SSE-S3 on the dedicated bucket; a KMS CMK adds cost outside the project budget.
   # checkov:skip=CKV_AWS_252:No SNS consumer for delivery notifications; delivery is checked during acceptance.
   # checkov:skip=CKV2_AWS_10:CloudWatch Logs delivery is a second, paid copy of the events.
   name                          = var.name
