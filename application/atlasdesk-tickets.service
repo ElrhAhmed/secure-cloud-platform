@@ -1,0 +1,13 @@
+[Unit]
+Description=Export the AtlasDesk request queue from PostgreSQL
+After=network-online.target atlasdesk-tools.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/atlasdesk/tickets.py
+StateDirectory=atlasdesk
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

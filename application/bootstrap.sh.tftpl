@@ -8,18 +8,36 @@ install -d -m 0755 /opt/atlasdesk /etc/atlasdesk
 install_encoded() {
   local path="$1" mode="$2" content="$3"
   install -m "$mode" /dev/null "$path"
-  printf '%s' "$content" | base64 --decode > "$path"
+  printf '%s' "$content" | base64 --decode | gunzip > "$path"
 }
 
 install_encoded /opt/atlasdesk/server.py 0644 '${server}'
+install_encoded /opt/atlasdesk/page.html 0644 '${page}'
 install_encoded /opt/atlasdesk/diagnose.py 0700 '${diagnose}'
+install_encoded /opt/atlasdesk/tickets.py 0700 '${tickets}'
 install_encoded /etc/atlasdesk/config.json 0600 '${config}'
 install_encoded /etc/atlasdesk/rds-ca.pem 0644 '${rds_ca}'
 install_encoded /etc/atlasdesk/http.env 0644 '${http_env}'
 install_encoded /etc/systemd/system/atlasdesk.service 0644 '${http_unit}'
 install_encoded /etc/systemd/system/atlasdesk-tools.service 0644 '${tools_unit}'
+install_encoded /etc/systemd/system/atlasdesk-tickets.service 0644 '${tickets_unit}'
+install_encoded /etc/systemd/system/atlasdesk-tickets.timer 0644 '${tickets_timer}'
+
+# Web fonts are too large for user data. They are pinned by version and checksum, and the
+# page falls back to system fonts if a download fails.
+install_font() {
+  local path="/opt/atlasdesk/fonts/$1.woff2" url="https://cdn.jsdelivr.net/npm/$2" sum="$3"
+  if curl -fsS --max-time 20 --retry 2 -o "$path.tmp" "$url" && echo "$sum  $path.tmp" | sha256sum --check --status; then
+    install -m 0644 "$path.tmp" "$path"
+  fi
+  rm -f "$path.tmp"
+}
+install -d -m 0755 /opt/atlasdesk/fonts
+install_font plex-sans @fontsource-variable/ibm-plex-sans@6.0.0/files/ibm-plex-sans-latin-wght-normal.woff2 1adee081919c650a99221b24b8cffe569a3af9568b0e2771d803d153b6ee6d02
+install_font plex-mono @fontsource/ibm-plex-mono@6.0.0/files/ibm-plex-mono-latin-400-normal.woff2 b398bb9ac5851a7f30984dc501741f90fe57ee6d33280d5c9d7ee9bc63ca11c8
 
 systemctl daemon-reload
 systemctl enable --now atlasdesk.service
 systemctl enable --now amazon-ssm-agent.service
 systemctl enable --now --no-block atlasdesk-tools.service
+systemctl enable --now atlasdesk-tickets.timer

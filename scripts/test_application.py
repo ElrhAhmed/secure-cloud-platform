@@ -2,16 +2,19 @@
 
 from http import HTTPStatus
 from io import BytesIO
+import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "application"))
 from diagnose import check_database, check_s3_deny
-from server import Handler
+from server import Handler, render_tickets
+from tickets import export
 
 
 class ApplicationTests(unittest.TestCase):
@@ -29,8 +32,10 @@ class ApplicationTests(unittest.TestCase):
     def test_public_routes_are_minimal(self):
         response, log = self.response("/")
         self.assertIn(b"200 OK", response)
-        self.assertIn(b'"node": "app_a"', response)
+        self.assertIn(b"Served by app_a", response)
+        self.assertIn(b"Content-Security-Policy: default-src 'none'", response)
         self.assertIn('"route": "/"', log)
+        self.assertIn(b'"node": "app_a"', self.response("/node")[0])
         self.assertIn(b'{"status": "ok"}', self.response("/healthz")[0])
 
     def test_diagnostics_are_not_public_or_logged(self):
@@ -38,6 +43,30 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn(str(HTTPStatus.NOT_FOUND.value).encode(), response)
         self.assertNotIn(b"token", response)
         self.assertNotIn("token", log)
+
+    def test_queue_escapes_content_and_survives_missing_data(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "tickets.json"
+            self.assertIn("not available", render_tickets(path))
+            path.write_text(json.dumps([{"id": 7, "subject": "<script>", "team": "IT", "owner": None,
+                                         "priority": "high", "status": "open"}]))
+            rendered = render_tickets(path)
+        self.assertIn("&lt;script&gt;", rendered)
+        self.assertNotIn("<script>", rendered)
+        self.assertIn("Unassigned", rendered)
+
+    @patch("diagnose.command")
+    @patch("diagnose.aws")
+    def test_failed_export_keeps_the_last_queue(self, aws, command):
+        aws.return_value = subprocess.CompletedProcess([], 0, '{"username":"app","password":"secret"}', "")
+        config = {"db_hostname": "db.example.invalid", "diagnostic_secret_arn": "mock"}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "tickets.json"
+            command.return_value = subprocess.CompletedProcess([], 0, '[{"id": 1}]\n', "")
+            self.assertTrue(export(config, path))
+            command.return_value = subprocess.CompletedProcess([], 1, "", "timeout")
+            self.assertFalse(export(config, path))
+            self.assertEqual(json.loads(path.read_text()), [{"id": 1}])
 
     @patch("diagnose.aws")
     def test_s3_denial_is_distinct_from_connectivity_failure(self, aws):

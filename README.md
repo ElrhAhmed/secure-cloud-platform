@@ -4,7 +4,11 @@
 
 A highly available web platform deployed on AWS, with only its load balancer exposed to the Internet. Servers and database stay private, no one logs in with SSH keys, and the entire environment is defined, tested and deployed as code with Terraform.
 
-**Built with:** Terraform · VPC · Application Load Balancer · EC2 · RDS PostgreSQL · S3 · IAM · Secrets Manager · Systems Manager · CloudWatch · CloudTrail · GitHub Actions
+It runs AtlasDesk, an IT service desk whose request queue is stored in a private PostgreSQL database.
+
+![AtlasDesk running on AWS behind the load balancer](screenshots/00-live-application.png)
+
+**Built with:** Terraform · VPC · Application Load Balancer · EC2 · RDS PostgreSQL · S3 · IAM · Secrets Manager · Systems Manager · CloudWatch · CloudTrail · GitHub Actions · Python
 
 ## The problem
 
@@ -33,7 +37,7 @@ I designed and deployed this platform to remove those shortcuts while running th
 
 1. **Users reach the load balancer**, the only public entry point.
 2. **The load balancer forwards the request** to a healthy application server in a private subnet.
-3. **Application servers can connect to the database** over TLS. Nothing else can reach it, and its subnets have no route to the Internet.
+3. **The application shows requests stored in the database**, which only the application servers can reach, over TLS. Its subnets have no route to the Internet.
 
 **Behind the scenes:** servers reach outward through the NAT gateway in their own zone, administrators connect through Session Manager, and logs flow to CloudWatch and CloudTrail.
 
@@ -44,7 +48,7 @@ Terraform created all 82 resources in the Paris region. These screenshots come f
 | | |
 |---|---|
 | **82 resources deployed with Terraform**<br/>![Terraform apply](screenshots/01-terraform-apply.png) | **Network across two zones**<br/>![VPC resource map](screenshots/02-vpc-resource-map.png) |
-| **Both application servers healthy**<br/>![Target health](screenshots/03-target-health.png) | **Public load balancer across two zones**<br/>![Load balancer details](screenshots/04-load-balancer.png) |
+| **Both application servers healthy**<br/>![Target health](screenshots/03-target-health.png) | **Public load balancer across two zones**<br/>![Load balancer details](screenshots/04-load-balancer.png)<br/>**Refreshing the page switches servers**<br/>![Page footer served by app_a, then app_b](screenshots/09-load-balancing.png) |
 | **Servers without public IPs**<br/>![EC2 instances](screenshots/05-ec2-private.png) | **Encrypted database with a standby in the second zone**<br/>![RDS configuration](screenshots/06-rds-multi-az.png) |
 | **Security controls verified from inside**<br/>![Diagnostics](screenshots/07-ssm-diagnostics.png) | **Monitoring active**<br/>![CloudWatch alarms](screenshots/08-cloudwatch-alarms.png) |
 
@@ -60,6 +64,7 @@ GitHub Actions checks every pull request automatically:
 
 - **One NAT gateway per zone.** It costs more than sharing one, but a zone failure cannot cut outbound access for the other.
 - **AWS-managed database credentials.** Terraform never handles the password, so it cannot leak through code or state files.
+- **The web process never touches credentials.** A separate background job reads the database every minute and hands the page plain data, so a flaw in the web server does not expose the database password.
 - **Standby database in a second zone.** It roughly doubles the database cost, but a zone failure does not require a manual restore.
 - **HTTPS-ready load balancer.** Attaching a certificate enables HTTPS with modern TLS and redirects all HTTP traffic to it.
 
