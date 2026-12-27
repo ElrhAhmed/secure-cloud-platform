@@ -107,7 +107,7 @@ variable "db_engine_version" {
 variable "db_multi_az" {
   description = "Run a standby RDS instance in the second Availability Zone."
   type        = bool
-  default     = false
+  default     = true
   nullable    = false
 }
 

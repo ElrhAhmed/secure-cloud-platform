@@ -1,4 +1,4 @@
-"""Public AtlasDesk demonstration endpoints."""
+"""Public AtlasDesk endpoints."""
 
 import argparse
 import json

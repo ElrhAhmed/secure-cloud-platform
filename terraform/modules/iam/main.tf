@@ -18,7 +18,7 @@ resource "aws_iam_role_policy" "workload" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([{
-      Sid      = "ReadDemoObject"
+      Sid      = "ReadAppObject"
       Effect   = "Allow"
       Action   = ["s3:GetObject"]
       Resource = [var.sample_arn]

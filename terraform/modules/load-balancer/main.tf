@@ -1,5 +1,5 @@
 resource "aws_lb" "public" {
-  # checkov:skip=CKV2_AWS_28:AWS WAF has hourly and per-rule charges outside the lab budget; the ALB serves synthetic data only.
+  # checkov:skip=CKV2_AWS_28:AWS WAF has hourly and per-rule charges outside the project budget; the ALB serves no customer data.
   # checkov:skip=CKV_AWS_91:Access logs need a dedicated bucket with an ELB delivery policy; ALB metrics and VPC Flow Logs are used instead.
   name                       = var.name
   internal                   = false

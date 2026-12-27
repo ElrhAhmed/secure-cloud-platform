@@ -1,10 +1,10 @@
 output "bucket" {
-  description = "Private bucket containing the diagnostic fixture."
+  description = "Private bucket containing the application files."
   value       = aws_s3_bucket.app.id
 }
 
 output "sample_key" {
-  description = "Key of the single authorized fixture."
+  description = "Key of the single authorized object."
   value       = aws_s3_object.sample.key
 }
 

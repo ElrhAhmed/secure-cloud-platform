@@ -39,7 +39,7 @@ variable "endpoint_security_group_ids" {
 }
 
 variable "sample_object_arn" {
-  description = "Exact ARN of the demonstration object accessible through the S3 endpoint."
+  description = "Exact ARN of the application object accessible through the S3 endpoint."
   type        = string
   nullable    = false
 }

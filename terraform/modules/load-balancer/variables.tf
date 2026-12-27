@@ -35,7 +35,7 @@ variable "app_port" {
 }
 
 variable "certificate_arn" {
-  description = "Existing matching ACM certificate, or null for demonstration HTTP."
+  description = "Existing matching ACM certificate, or null for HTTP."
   type        = string
 }
 

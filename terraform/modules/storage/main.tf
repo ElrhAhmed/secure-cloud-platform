@@ -1,7 +1,7 @@
 resource "aws_s3_bucket" "app" {
-  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the lab budget.
-  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage and transfer for a synthetic fixture.
-  # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail and the controlled S3 tests cover the fixture.
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) is used; a KMS CMK adds cost outside the project budget.
+  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage and transfer for a single sample object.
+  # checkov:skip=CKV_AWS_18:Server access logging needs a further log bucket; CloudTrail and the controlled S3 tests cover the bucket.
   # checkov:skip=CKV2_AWS_62:No consumer for S3 event notifications in this workload.
   bucket        = var.bucket_name
   force_destroy = var.force_destroy
@@ -78,7 +78,7 @@ resource "aws_s3_bucket_policy" "app" {
 resource "aws_s3_object" "sample" {
   bucket                 = aws_s3_bucket.app.id
   key                    = "samples/welcome.txt"
-  content                = "AtlasDesk demo artifact. No customer data.\n"
+  content                = "AtlasDesk application file. No customer data.\n"
   content_type           = "text/plain"
   server_side_encryption = "AES256"
 
