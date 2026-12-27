@@ -105,9 +105,9 @@ run "default_profile" {
       length(module.network.nat_gateway_ids) == 2 &&
       !output.controls.database_deletion_protection &&
       !output.controls.load_balancer_deletion_protection &&
-      !output.controls.database_multi_az
+      output.controls.database_multi_az
     )
-    error_message = "Defaults are NAT mode with one gateway per AZ, no deletion protection and Single-AZ RDS."
+    error_message = "Defaults are NAT mode with one gateway per AZ, no deletion protection and Multi-AZ RDS."
   }
 
   assert {

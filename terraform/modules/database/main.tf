@@ -30,7 +30,7 @@ resource "aws_cloudwatch_log_group" "exports" {
 }
 
 resource "aws_db_instance" "postgres" {
-  # checkov:skip=CKV_AWS_157:Multi-AZ is a root input (db_multi_az), off by default for cost.
+  # checkov:skip=CKV_AWS_157:Multi-AZ is a root input (db_multi_az), on by default.
   # checkov:skip=CKV_AWS_353:Performance Insights adds cost and is not required for the synthetic workload.
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring adds an IAM role and CloudWatch Logs ingestion; basic RDS metrics and alarms are used instead.
   # checkov:skip=CKV_AWS_293:Deletion protection is a root input, off by default so the demo can be destroyed in one step.
